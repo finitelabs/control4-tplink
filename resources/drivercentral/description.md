@@ -53,4 +53,4 @@ rolled out since late 2024, alongside Tapo devices and newer Kasa models.
 | Kasa and Tapo smart plugs and power strips            | TP-Link Outlet |
 | Tapo bulbs, and Tapo L900, L920 and L930 light strips | TP-Link Light  |
 | Kasa KL and LB series bulbs and light strips          | TP-Link Light  |
-| Kasa wall dimmers                                     | TP-Link Light  |
+| Kasa wall dimmers (not every one)                     | TP-Link Light  |

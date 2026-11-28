@@ -27,9 +27,10 @@ works in one of two modes:
 
 - **Direct mode**: the driver connects to a TP-Link light on your network: a
   Tapo L900, L920 or L930 light strip, a Tapo bulb, a Kasa KL- or LB-series bulb
-  or light strip, on original or newer firmware, or a Kasa wall dimmer. The
-  driver works out how the light connects. Brightness, color and color
-  temperature are offered when the light has them.
+  or light strip, on original or newer firmware, or a Kasa wall dimmer (not
+  every one; see [Troubleshooting](#troubleshooting)). The driver works out how
+  the light connects. Brightness, color and color temperature are offered when
+  the light has them.
 - **Proxy mode**: the driver's TP-Link Outlet connection is bound to an output
   of the TP-Link Outlet driver. The light is then an on/off switch light backed
   by that outlet, useful for lamps and fixtures plugged into a smart outlet.
@@ -106,6 +107,7 @@ All standard light features are available where the light supports them:
 | ------ | ----------- | ----------------------------- | ------ |
 | L930-5 | Light strip | Brightness, color, color temp | Direct |
 | KL130  | Bulb        | Brightness, color, color temp | Direct |
+| HS220  | Wall dimmer | Brightness                    | Direct |
 | HS110  | Smart plug  | On/off via outlet binding     | Proxy  |
 | KP115  | Smart plug  | On/off via outlet binding     | Proxy  |
 
@@ -508,6 +510,10 @@ with Third-Party Compatibility off. Work through these in order:
    poll, so the status clears on its own once the device accepts the connection.
 1. If it still fails, turn the light's power off for a few seconds, then run
    [`Reconnect`](#reconnect) again.
+
+**`Disconnected: ... not an IOT-schema light ...`**: The device answered, but
+not as a light this driver can control. Some Kasa wall dimmers answer this way.
+Add them with the TP-Link Outlet driver instead to switch them on and off.
 
 **`Disconnected: a different device is at ...; looking for this one`**: another
 TP-Link device now answers at the light's address, usually after DHCP gave the
