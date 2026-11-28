@@ -25,7 +25,7 @@ local HERE = debug.getinfo(1, "S").source:match("^@(.*)/") or "."
 local held = {}
 
 --- Handshakes begun, by transport kind.
-local connects = { klap = 0, legacy = 0, tpap = 0 }
+local connects = { klap = 0, legacy = 0, tpap = 0, aes = 0 }
 
 --- Times a transport was configured, as each connect attempt does.
 local configures = 0
@@ -80,11 +80,16 @@ package.loaded["tplink.tpap"] = {
     return info.tls == 0 and info.pake[1] == 2
   end,
 }
+package.loaded["tplink.aes"] = {
+  new = function()
+    return setmetatable({ kind = "aes" }, Transport)
+  end,
+}
 -- Loaded unprocessed, OnDriverInit runs both sides of --#ifdef DRIVERCENTRAL.
 package.loaded["cloud-client-byte"] = true
 
 --- The oldest held request of this kind, taken off the list.
---- @param kind string "klap", "legacy" or "tpap"
+--- @param kind string "klap", "legacy", "tpap" or "aes"
 --- @param what? string "handshake", "discover", "smart", "sysinfo" or "write"
 local function take(kind, what)
   for i, h in ipairs(held) do
@@ -296,14 +301,69 @@ do
   end
 end
 
-T.section("a device that does not use TPAP is tried on the legacy protocol")
+T.section("a device that uses neither TPAP nor AES is tried on the legacy protocol")
 do
   EC.Reconnect()
   refuseKlap()
   take("tpap", "discover").d:resolve(nil)
+  T.eq("AES is tried", Properties["Driver Status"], "Connecting (AES)...")
+  take("aes", "handshake").d:reject({ error = "AES: request failed" })
   T.eq("the legacy protocol is tried", Properties["Driver Status"], "Connecting (Legacy)...")
   take("legacy", "sysinfo").d:resolve(sysinfo("02:00:00:00:00:0B"))
   T.eq("and connects", Properties["Driver Status"], "Connected (Legacy)")
+end
+
+T.section("a device that does not answer KLAP is tried over AES, and connects over it")
+do
+  clear()
+  EC.Reconnect()
+  take("klap", "handshake").d:reject({ error = "Klap: request failed" })
+  T.eq("AES is tried", Properties["Driver Status"], "Connecting (AES)...")
+  take("aes", "handshake").d:resolve()
+  take("aes", "smart").d:resolve({ error_code = 0, result = { device_on = true, mac = "02:00:00:00:00:0B" } })
+  take("aes", "smart").d:resolve({ error_code = -1 })
+  T.eq("connected over it", Properties["Driver Status"], "Connected (AES)")
+end
+
+T.section("an account refused over AES ends the attempt with its reason")
+do
+  clear()
+  EC.Reconnect()
+  take("klap", "handshake").d:reject({ error = "Klap: request failed" })
+  take("aes", "handshake").d:reject({ error = "AES: the device refused the TP-Link account", refused = true })
+  T.eq("its reason is shown", Properties["Driver Status"], "Disconnected: AES: the device refused the TP-Link account")
+  T.eq("and nothing else goes out", #held, 0)
+end
+
+T.section("a device that answers AES with 1003 is tried over TPAP, then legacy")
+do
+  clear()
+  EC.Reconnect()
+  take("klap", "handshake").d:reject({ error = "Klap: request failed" })
+  take("aes", "handshake").d:reject({ error = "AES: the device refused the handshake (error 1003)", errorCode = 1003 })
+  T.eq("TPAP is tried", Properties["Driver Status"], "Connecting (TPAP)...")
+  take("tpap", "discover").d:resolve(nil)
+  T.eq("then legacy", Properties["Driver Status"], "Connecting (Legacy)...")
+  take("legacy", "sysinfo").d:reject({ error = "no response" })
+  T.eq(
+    "each reason is shown",
+    Properties["Driver Status"],
+    "Disconnected: KLAP: Klap: request failed / AES: AES: the device refused the handshake (error 1003) / Legacy: no response"
+  )
+end
+
+T.section("a controller that cannot ask AES goes on to legacy with no AES reason")
+do
+  clear()
+  EC.Reconnect()
+  take("klap", "handshake").d:reject({ error = "Klap: request failed" })
+  take("aes", "handshake").d:reject({ error = "AES needs Control4 OS 3.4.1 or later", unavailable = true })
+  take("legacy", "sysinfo").d:reject({ error = "no response" })
+  T.eq(
+    "its status leaves AES out",
+    Properties["Driver Status"],
+    "Disconnected: KLAP: Klap: request failed / Legacy: no response"
+  )
 end
 
 T.section("a login TPAP cannot make, a refused password or a lock ends the attempt with TPAP's reason")

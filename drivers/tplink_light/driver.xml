@@ -131,6 +131,7 @@
         <items>
           <item>Auto</item>
           <item>KLAP</item>
+          <item>AES</item>
           <item>TPAP</item>
           <item>Legacy</item>
         </items>

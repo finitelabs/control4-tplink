@@ -18,6 +18,16 @@ Template for a new release entry (copy below the heading, fill in, uncomment):
 - Removed
 -->
 
+## Unreleased
+
+### Added
+
+- Added support for Kasa wall dimmers on TP-Link's newest firmware in the
+  TP-Link Light driver, and for Kasa and Tapo devices that connect the same way
+  in the TP-Link Outlet driver. These devices need the TP-Link account in the
+  driver and Control4 OS 3.4.1 or later.
+- Added AES to the Protocol property of both drivers.
+
 ## v20261127 - 2026-11-27
 
 ### Added

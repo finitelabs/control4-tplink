@@ -251,12 +251,12 @@ of them.
 
 Displays the current status of the driver:
 
-- `Connected (SMART)`, `Connected (KLAP)`, `Connected (TPAP)` or
-  `Connected (Legacy)`: the driver is connected and the device is answering. The
-  word in parentheses is the protocol it found (see
-  [Protocol](#protocol--auto--klap--tpap--legacy-)).
-- `Connecting (KLAP)...`, `Connecting (TPAP)...` or `Connecting (Legacy)...`:
-  the driver is connecting to the device.
+- `Connected (SMART)`, `Connected (KLAP)`, `Connected (AES)`, `Connected (TPAP)`
+  or `Connected (Legacy)`: the driver is connected and the device is answering.
+  The word in parentheses is the protocol it found (see
+  [Protocol](#protocol--auto--klap--aes--tpap--legacy-)).
+- `Connecting (KLAP)...`, `Connecting (AES)...`, `Connecting (TPAP)...` or
+  `Connecting (Legacy)...`: the driver is connecting to the device.
 - `Disconnected: <reason>`: the device can't be reached or refused the
   connection. See [Troubleshooting](#troubleshooting) for the common reasons.
 - `Looking for the device on the network...`: the device stopped answering at
@@ -329,20 +329,23 @@ If the device does get a new address on the controller's network, the driver
 finds it by its MAC address and updates this property (OS 4.0 and later).
 Entering an address by hand points the driver at whichever device answers there.
 
-##### Protocol \[ **_Auto_** | KLAP | TPAP | Legacy \]
+##### Protocol \[ **_Auto_** | KLAP | AES | TPAP | Legacy \]
 
 Selects the local protocol. `Auto` (default) works it out: with the TP-Link
 credentials set it tries `KLAP` first, then `TPAP` when the device refuses
-`KLAP`, then the original protocol; without them it uses the original one.
-`KLAP` is the protocol of Tapo devices and of Kasa firmware since late 2024.
-`TPAP` is the protocol the same devices use when Third-Party Compatibility is
-off in the Tapo or Kasa app. `Legacy` is the protocol of Kasa devices on
-original firmware. Choose one only to skip the detection.
+`KLAP`, then `AES`, then the original protocol; without them it uses the
+original one. `KLAP` is the protocol of Tapo devices and of Kasa firmware since
+late 2024. `AES` is the protocol of Kasa wall switches and dimmers on TP-Link's
+newest firmware, and of some Kasa and Tapo plugs on their first firmware. `TPAP`
+is the protocol the same devices use when Third-Party Compatibility is off in
+the Tapo or Kasa app. `Legacy` is the protocol of Kasa devices on original
+firmware. Choose one only to skip the detection.
 
 `Driver Status` shows what was found: `Connected (SMART)` for Tapo plugs and
 newer Kasa plugs, `Connected (KLAP)` for older Kasa devices on newer firmware,
-`Connected (TPAP)` for a device with Third-Party Compatibility off, and
-`Connected (Legacy)` for Kasa devices on original firmware.
+`Connected (AES)` for a device on the AES protocol, `Connected (TPAP)` for a
+device with Third-Party Compatibility off, and `Connected (Legacy)` for Kasa
+devices on original firmware.
 
 ##### TP-Link Username
 
@@ -587,17 +590,20 @@ with Third-Party Compatibility off. Work through these in order:
 1. If it still fails, unplug the device for a few seconds, then run
    [`Reconnect`](#reconnect) again.
 
-**`Driver Status` stuck at `Connecting (KLAP)...`, `Connecting (TPAP)...` or
-`Connecting (Legacy)...`, or timeouts**: Verify the IP address, that the device
-is on a network reachable from the controller, and that no firewall or network
-rule stops the controller reaching the device.
+**`Driver Status` stuck at `Connecting (KLAP)...`, `Connecting (AES)...`,
+`Connecting (TPAP)...` or `Connecting (Legacy)...`, or timeouts**: Verify the IP
+address, that the device is on a network reachable from the controller, and that
+no firewall or network rule stops the controller reaching the device.
 
-**A newer Kasa plug or Tapo plug won't connect on any protocol**: Some newer
-Kasa plugs and Tapo plugs on early firmware use a connection method this driver
-does not support (on the EP25 v2.6, firmware 1.0.2 and older). Update the
-device's firmware in the Kasa or Tapo app, then run the
-[`Reconnect`](#reconnect) action. These devices always need the TP-Link account
-credentials.
+**`Disconnected: ... the device refused the TP-Link account ...`**: The device
+is on the AES protocol and refused the credentials. Enter the email and password
+of the TP-Link account the device is set up with in the Kasa or Tapo app. The
+driver does not try again until `TP-Link Username` or `TP-Link Password`
+changes.
+
+**`Disconnected: ... AES needs Control4 OS 3.4.1 or later ...`**: The device is
+on the AES protocol, and this controller's OS is too old for the login it needs.
+Update the controller.
 
 **`Disconnected: device rejected get_sysinfo over KLAP`**: The device accepted
 the connection but answered none of the driver's requests. File a support

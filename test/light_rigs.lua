@@ -296,7 +296,7 @@ end
 --- @field legacy table
 --- @field klap table
 
---- Stand in for the three transports, each made routed to `routes`. The adapter and the probe take
+--- Stand in for the four transports, each made routed to `routes`. The adapter and the probe take
 --- them at their load, so both load afresh.
 --- @param routes TplinkRigRoutes
 local function transports(routes)
@@ -317,6 +317,13 @@ local function transports(routes)
     return false
   end
   package.loaded["tplink.tpap"] = tpap
+  -- No rig light takes AES: the probe passes it on to the legacy port.
+  package.loaded["tplink.aes"] = maker({
+    at = routes.klap.at,
+    reachable = function()
+      return false
+    end,
+  })
   package.loaded["tplink.light_adapter"] = nil
   package.loaded["tplink.light_probe"] = nil
 end

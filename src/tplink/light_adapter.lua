@@ -11,6 +11,7 @@
 local log = require("lib.logging")
 local constants = require("constants")
 local Color = require("lib.light.color")
+local Aes = require("tplink.aes")
 local Follower = require("tplink.discovery").Follower
 local Klap = require("tplink.klap")
 local Legacy = require("tplink.legacy")
@@ -120,7 +121,8 @@ local COLOR_MODE_ORDER = {
 --- @field klapV1 Klap KLAP v1 hashing: KL-series bulbs whose KLAP firmware uses the MD5-based hashes.
 --- @field legacy Legacy Port 9999: KL-series bulbs on original firmware.
 --- @field tpap Tpap TPAP: a light whose account has Third-Party Compatibility off.
---- @field smart Klap|Tpap The session SMART-schema requests go through.
+--- @field aes Aes AES: devices whose firmware takes neither KLAP nor the legacy port.
+--- @field smart Klap|Tpap|Aes The session SMART-schema requests go through.
 
 --- A light's own fades, in milliseconds, once they are read: on from off,
 --- off, and change, between two states while on. 0 for one it has not.
@@ -202,6 +204,7 @@ function TplinkLightAdapter.new(host, outletBinding)
     klapV1 = Klap:new({ authVersion = 1 }),
     legacy = Legacy:new(),
     tpap = Tpap:new(),
+    aes = Aes:new(),
   }
   self.link.smart = self.link.klap
   self.follower = Follower:new(function(address)
@@ -532,6 +535,7 @@ function TplinkLightAdapter:start(retry)
   self.link.klap:configure(config)
   self.link.klapV1:configure(config)
   self.link.tpap:configure(config)
+  self.link.aes:configure(config)
   self.link.legacy:configure({ ip = ip })
   -- A probe the last attempt left on the legacy port would hold this one's.
   self.link.legacy:reset()
@@ -984,6 +988,7 @@ function TplinkLightAdapter:resetLinks()
   self.link.klap:reset()
   self.link.klapV1:reset()
   self.link.tpap:reset()
+  self.link.aes:reset()
   self.link.legacy:reset()
 end
 

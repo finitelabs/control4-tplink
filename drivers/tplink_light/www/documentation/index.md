@@ -26,10 +26,10 @@ The TP-Link Light driver adds a Control4 light backed by a TP-Link device. It
 works in one of two modes:
 
 - **Direct mode**: the driver connects to a TP-Link light on your network: a
-  Tapo L900, L920 or L930 light strip, a Tapo bulb, or a Kasa KL- or LB-series
-  bulb or light strip, on original or newer firmware. The driver works out how
-  the light connects. Brightness, color and color temperature are offered when
-  the light has them.
+  Tapo L900, L920 or L930 light strip, a Tapo bulb, a Kasa KL- or LB-series bulb
+  or light strip, on original or newer firmware, or a Kasa wall dimmer on
+  TP-Link's newest firmware. The driver works out how the light connects.
+  Brightness, color and color temperature are offered when the light has them.
 - **Proxy mode**: the driver's TP-Link Outlet connection is bound to an output
   of the TP-Link Outlet driver. The light is then an on/off switch light backed
   by that outlet, useful for lamps and fixtures plugged into a smart outlet.
@@ -84,7 +84,8 @@ command and fades by itself.
   the TP-Link account they are set up with; Kasa KL/LB-series bulbs on original
   firmware need none. Lights on newer firmware work with **Third-Party
   Compatibility** on or off in the Tapo or Kasa app. With it off they need
-  Control4 OS 3.4.1 or later
+  Control4 OS 3.4.1 or later, as do Kasa wall dimmers on TP-Link's newest
+  firmware
 - Proxy mode: a configured TP-Link Outlet driver instance
 
 # <span style="color:#4ACBD6">Features</span>
@@ -177,7 +178,8 @@ for setting it up.
 1. `Driver Status` shows the connection: `Connected (SMART)` for a Tapo light,
    `Connected (KLAP)` for a Kasa light on newer firmware, `Connected (Legacy)`
    for a Kasa light on original firmware, `Connected (TPAP)` for a light with
-   Third-Party Compatibility off, or `Connected (Outlet)` in proxy mode. If the
+   Third-Party Compatibility off, `Connected (AES)` for a Kasa wall dimmer on
+   TP-Link's newest firmware, or `Connected (Outlet)` in proxy mode. If the
    driver fails to connect, set `Log Mode` to `Print`, run the `Reconnect`
    action, and check the Lua output window.
 
@@ -201,7 +203,8 @@ for setting it up.
 1. `Driver Status` shows the connection: `Connected (SMART)` for a Tapo light,
    `Connected (KLAP)` for a Kasa light on newer firmware, `Connected (Legacy)`
    for a Kasa light on original firmware, `Connected (TPAP)` for a light with
-   Third-Party Compatibility off, or `Connected (Outlet)` in proxy mode. If the
+   Third-Party Compatibility off, `Connected (AES)` for a Kasa wall dimmer on
+   TP-Link's newest firmware, or `Connected (Outlet)` in proxy mode. If the
    driver fails to connect, set `Log Mode` to `Print`, run the `Reconnect`
    action, and check the Lua output window.
 
@@ -313,26 +316,27 @@ the driver at whichever light answers there.
 Displays the MAC address of the light, learned when the driver first connects to
 it.
 
-#### Protocol \[ **_Auto_** | KLAP | TPAP | Legacy \]
+#### Protocol \[ **_Auto_** | KLAP | AES | TPAP | Legacy \]
 
 Selects the local protocol for direct mode. `KLAP` is the encrypted protocol of
 Tapo lights, and of Kasa KL/LB-series bulbs and light strips on firmware updated
 since late 2024. `TPAP` is the protocol the same lights use when Third-Party
-Compatibility is off in the Tapo or Kasa app. `Legacy` is the protocol of Kasa
+Compatibility is off in the Tapo or Kasa app. `AES` is the protocol of Kasa wall
+dimmers on TP-Link's newest firmware. `Legacy` is the protocol of Kasa
 KL/LB-series bulbs and light strips on original firmware.
 
 `Auto` (default) tries KLAP first when credentials are set, then TPAP when the
-light refuses KLAP, and falls back to the legacy protocol; without credentials
-it connects over the legacy protocol directly. Pin it to one only if you need to
-skip detection.
+light refuses KLAP, then AES, and falls back to the legacy protocol; without
+credentials it connects over the legacy protocol directly. Pin it to one only if
+you need to skip detection.
 
 #### TP-Link Username / TP-Link Password
 
 Sets the credentials of the TP-Link (Kasa or Tapo) account the light is set up
 with. The email is case sensitive. They are used only to connect to the light on
 your network in direct mode; the driver never contacts TP-Link's cloud. Required
-for Tapo lights and Kasa lights updated since late 2024; may be left blank for
-Kasa KL- or LB-series lights on original firmware.
+for Tapo lights, Kasa lights updated since late 2024 and Kasa wall dimmers; may
+be left blank for Kasa KL- or LB-series lights on original firmware.
 
 #### Poll Rate (Seconds) \[ 2 - 300, default: **_5_** \]
 
@@ -476,6 +480,16 @@ changes, because every refused password counts toward the device locking itself.
 **`Disconnected: ... the device is locked for ... minutes after failed logins`**:
 Too many wrong passwords were tried, by this driver or another app. The driver
 waits out the time shown, then tries once more.
+
+**`Disconnected: ... AES needs Control4 OS 3.4.1 or later ...`**: The device is
+on TP-Link's newest firmware, and this controller's OS is too old for the login
+it needs. Update the controller.
+
+**`Disconnected: ... the device refused the TP-Link account ...`**: The device
+is on TP-Link's newest firmware and refused the credentials. Enter the email and
+password of the TP-Link account the device is set up with in the Kasa app. The
+driver does not try again until `TP-Link Username` or `TP-Link Password`
+changes.
 
 **`Disconnected: ... TPAP needs Control4 OS 3.4.1 or later ...`**: The device
 has Third-Party Compatibility off, and this controller's OS is too old for the

@@ -29,6 +29,7 @@ local constants = require("constants")
 local bindings = require("lib.bindings")
 local persist = require("lib.persist")
 local values = require("lib.values")
+local Aes = require("tplink.aes")
 local Klap = require("tplink.klap")
 local Legacy = require("tplink.legacy")
 local Smart = require("tplink.smart")
@@ -67,8 +68,16 @@ local tpap = Tpap:new()
 --- @type Smart
 local smartTpap = Smart:new(tpap)
 
+--- AES transport, for a device whose firmware takes neither KLAP nor the legacy port.
+--- @type Aes
+local aes = Aes:new()
+
+--- SMART-schema adapter over the AES transport.
+--- @type Smart
+local smartAes = Smart:new(aes)
+
 --- The active transport, set by connect-time detection.
---- @type Klap|Legacy|Smart|Tpap|nil
+--- @type Klap|Legacy|Smart|Tpap|Aes|nil
 local transport = nil
 
 --- Human-readable name of the active transport, for Driver Status.
@@ -795,7 +804,7 @@ local function pollEnergy()
 end
 
 --- Select a transport and mark the device online from a successful probe.
---- @param t Klap|Legacy|Smart|Tpap
+--- @param t Klap|Legacy|Smart|Tpap|Aes
 --- @param name string
 --- @param sysinfo table The probe's get_sysinfo result.
 local function adoptTransport(t, name, sysinfo)
@@ -831,8 +840,8 @@ local function tryLegacy(generation, onFail)
   )
 end
 
---- Probe an established KLAP or TPAP session with an IOT-schema get_sysinfo.
---- @param t Klap|Tpap
+--- Probe an established KLAP, TPAP or AES session with an IOT-schema get_sysinfo.
+--- @param t Klap|Tpap|Aes
 --- @param name string Transport name for Driver Status.
 --- @param generation integer The connect attempt the probe is for.
 --- @param onFail fun(reason: string)
@@ -949,6 +958,34 @@ local function tryTpap(ip, generation, onFail)
   )
 end
 
+--- Probe AES: a handshake and login, then the SMART schema and the IOT schema
+--- over the session.
+--- @param generation integer The connect attempt the probe is for.
+--- @param onFail fun(reason: string, final: boolean?, errorCode: integer?, unavailable: boolean?)
+---   final is set when the device took AES and its reason is the one to show;
+---   errorCode is the device's answer to a refused handshake; unavailable is set
+---   when this controller cannot ask (before OS 3.4.1).
+local function tryAes(generation, onFail)
+  aes:connect():next(
+    live(generation, function()
+      trySmart(smartAes, "AES", generation, function(smartReason)
+        log:info("SMART probe failed (%s); trying legacy IOT schema over AES", smartReason)
+        tryIot(aes, "AES", generation, function(reason)
+          onFail(reason, true)
+        end)
+      end)
+    end),
+    live(generation, function(err)
+      onFail(
+        Select(err, "error") or "AES connection failed",
+        Select(err, "refused") == true,
+        Select(err, "errorCode"),
+        Select(err, "unavailable") == true
+      )
+    end)
+  )
+end
+
 --- No protocol reached the device at its address: it may have moved.
 --- @param reason string
 local function detectionFailed(reason)
@@ -986,6 +1023,8 @@ local function reconnect(retry)
   smart:reset()
   tpap:configure(config)
   smartTpap:reset()
+  aes:configure(config)
+  smartAes:reset()
   legacy:configure({ ip = ip })
   -- A probe the last attempt left on the legacy port would hold this one's.
   legacy:reset()
@@ -1016,6 +1055,15 @@ local function reconnect(retry)
     configured = true
     connecting("TPAP")
     tryTpap(ip, generation, detectionFailed)
+  elseif mode == "AES" then
+    if not hasCredentials then
+      updateDriverStatus("Set the TP-Link Username and Password properties (required for AES)")
+      return
+    end
+    detecting = true
+    configured = true
+    connecting("AES")
+    tryAes(generation, detectionFailed)
   elseif mode == "KLAP" or (mode == "Auto" and hasCredentials) then
     if not hasCredentials then
       updateDriverStatus("Set the TP-Link Username and Password properties (required for KLAP)")
@@ -1029,12 +1077,14 @@ local function reconnect(retry)
         detectionFailed(klapReason)
         return
       end
+      local tpapTried = false
+      local aesReason = nil
+
       --- Always fall back to legacy, even on an auth mismatch: transitional
       --- Kasa firmware (e.g. KP115 1.1.1) answers KLAP with credentials that
       --- match no known scheme while still serving the legacy protocol. If
       --- legacy also fails, the combined reason still surfaces the mismatch.
-      local function fallBack()
-        log:info("KLAP probe failed (%s); trying legacy protocol", klapReason)
+      local function toLegacy()
         connecting("Legacy")
         tryLegacy(generation, function(legacyReason)
           if klapCode == 403 then
@@ -1042,7 +1092,51 @@ local function reconnect(retry)
             detectionFailed(klapReason)
             return
           end
-          detectionFailed("KLAP: " .. klapReason .. " / Legacy: " .. legacyReason)
+          detectionFailed(
+            "KLAP: " .. klapReason .. (aesReason and (" / AES: " .. aesReason) or "") .. " / Legacy: " .. legacyReason
+          )
+        end)
+      end
+
+      local tryTpapThen
+
+      --- AES next, then legacy. A device that answers AES with error 1003
+      --- takes only TPAP.
+      local function fallBack()
+        log:info("KLAP probe failed (%s); trying AES", klapReason)
+        connecting("AES")
+        tryAes(generation, function(reason, final, errorCode, unavailable)
+          if final then
+            detectionFailed(reason)
+            return
+          end
+          if unavailable then
+            log:debug("AES skipped: %s", reason)
+            toLegacy()
+            return
+          end
+          aesReason = reason
+          if errorCode == 1003 and not tpapTried then
+            log:info("AES probe failed (%s); trying TPAP", reason)
+            tryTpapThen(toLegacy)
+            return
+          end
+          log:info("AES probe failed (%s); trying legacy protocol", reason)
+          toLegacy()
+        end)
+      end
+
+      --- @param onward fun()
+      tryTpapThen = function(onward)
+        tpapTried = true
+        connecting("TPAP")
+        tryTpap(ip, generation, function(tpapReason, final)
+          if final then
+            detectionFailed(tpapReason)
+          else
+            log:info("TPAP probe failed: %s", tpapReason)
+            onward()
+          end
         end)
       end
       -- A device whose account has Third-Party Compatibility off refuses KLAP
@@ -1052,15 +1146,7 @@ local function reconnect(retry)
         return
       end
       log:info("KLAP refused (%s); trying TPAP", klapReason)
-      connecting("TPAP")
-      tryTpap(ip, generation, function(tpapReason, final)
-        if final then
-          detectionFailed(tpapReason)
-        else
-          log:info("TPAP probe failed: %s", tpapReason)
-          fallBack()
-        end
-      end)
+      tryTpapThen(fallBack)
     end)
   else
     -- Legacy mode, or Auto without credentials.
