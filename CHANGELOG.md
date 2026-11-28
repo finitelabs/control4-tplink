@@ -18,6 +18,14 @@ Template for a new release entry (copy below the heading, fill in, uncomment):
 - Removed
 -->
 
+## Unreleased
+
+### Added
+
+- Added support for the Kasa wall dimmers the TP-Link Light driver could not
+  control before. Add them with the TP-Link Light driver instead of the TP-Link
+  Outlet driver.
+
 ## v20261128 - 2026-11-28
 
 ### Added

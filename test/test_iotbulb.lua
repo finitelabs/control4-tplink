@@ -344,4 +344,103 @@ transport:reply(sysinfoReply({
 result = settle(edge:poll()).resolved
 T.check("a finite brightness is still scaled", approx(Select(result, "state", "brightness"), 0.4))
 
+T.section("Wall dimmers: relay and level, no light_state")
+
+local DIMMER_SERVICE = "smartlife.iot.dimmer"
+
+local function dimmerReply(relay, level)
+  return sysinfoReply({
+    model = "HS220(US)",
+    mic_type = "IOT.SMARTPLUGSWITCH",
+    mac = "AA:BB:CC:00:00:01",
+    relay_state = relay,
+    brightness = level,
+  })
+end
+
+local dimmer = IotBulb:new(transport)
+transport:reply(dimmerReply(1, 65))
+outcome = settle(dimmer:poll())
+result = outcome.resolved
+T.check("HS220 polls as a light", result ~= nil, Select(outcome.rejected, "error"))
+T.eq("HS220 is brightness-only", Select(result, "entity", "supported_color_modes", 1), ColorMode.COLOR_MODE_BRIGHTNESS)
+T.eq("HS220 reports one color mode", #(Select(result, "entity", "supported_color_modes") or {}), 1)
+T.eq("relay_state 1 is on", Select(result, "state", "state"), true)
+T.check("brightness scales to 0-1", approx(Select(result, "state", "brightness"), 0.65))
+T.eq("mac passes through", Select(result, "mac"), "AA:BB:CC:00:00:01")
+
+transport:reply(dimmerReply(0, 40))
+result = settle(dimmer:poll()).resolved
+T.eq("relay_state 0 is off", Select(result, "state", "state"), false)
+T.check("off dimmer keeps its level", approx(Select(result, "state", "brightness"), 0.4))
+
+transport:reply({ resolve = { system = { set_relay_state = { err_code = 0 } } } })
+outcome = settle(dimmer:execute({ has_state = true, state = false }))
+sent = transport.requests[#transport.requests]
+T.eq("off sends relay state 0", Select(sent, "system", "set_relay_state", "state"), 0)
+T.check("off sends no level", Select(sent, DIMMER_SERVICE) == nil)
+T.check("off accepted", outcome.resolved ~= nil, Select(outcome.rejected, "error"))
+
+transport:reply({ resolve = { system = { set_relay_state = { err_code = 0 } } } })
+settle(dimmer:execute({ has_state = true, state = true }))
+sent = transport.requests[#transport.requests]
+T.eq("bare on sends relay state 1", Select(sent, "system", "set_relay_state", "state"), 1)
+T.check("bare on keeps the dimmer's level", Select(sent, DIMMER_SERVICE) == nil)
+
+transport:reply({
+  resolve = {
+    system = { set_relay_state = { err_code = 0 } },
+    [DIMMER_SERVICE] = { set_brightness = { err_code = 0 } },
+  },
+})
+outcome = settle(dimmer:execute({
+  has_state = true,
+  state = true,
+  has_brightness = true,
+  brightness = 0.304,
+  has_transition_length = true,
+  transition_length = 2000,
+}))
+sent = transport.requests[#transport.requests]
+T.eq("level rounds to percent", Select(sent, DIMMER_SERVICE, "set_brightness", "brightness"), 30)
+T.eq("a level turns the dimmer on", Select(sent, "system", "set_relay_state", "state"), 1)
+T.check("no bulb envelope for a dimmer", Select(sent, LIGHT_SERVICE) == nil)
+T.check("no transition sent to a dimmer", Select(sent, DIMMER_SERVICE, "set_brightness", "duration") == nil)
+T.check("level accepted", outcome.resolved ~= nil, Select(outcome.rejected, "error"))
+
+transport:reply({
+  resolve = {
+    system = { set_relay_state = { err_code = 0 } },
+    [DIMMER_SERVICE] = { set_brightness = { err_code = 0 } },
+  },
+})
+settle(dimmer:execute({ has_state = true, state = true, has_brightness = true, brightness = 0.001 }))
+sent = transport.requests[#transport.requests]
+T.eq("a tiny level goes as 1 %", Select(sent, DIMMER_SERVICE, "set_brightness", "brightness"), 1)
+
+transport:reply({ resolve = { system = { set_relay_state = { err_code = 0 } } } })
+settle(dimmer:execute({ has_state = true, state = false, has_brightness = true, brightness = 0 }))
+sent = transport.requests[#transport.requests]
+T.eq("level 0 turns it off", Select(sent, "system", "set_relay_state", "state"), 0)
+T.check("level 0 sends no level", Select(sent, DIMMER_SERVICE) == nil)
+
+transport:reply({
+  resolve = {
+    system = { set_relay_state = { err_code = 0 } },
+    [DIMMER_SERVICE] = { set_brightness = { err_code = -2 } },
+  },
+})
+outcome = settle(dimmer:execute({ has_state = true, state = true, has_brightness = true, brightness = 0.5 }))
+T.check("a rejected level rejects", Select(outcome.rejected, "error") ~= nil)
+
+requestsBefore = #transport.requests
+outcome = settle(dimmer:execute({}))
+T.check("empty dimmer command is a no-op", #transport.requests == requestsBefore and outcome.resolved ~= nil)
+
+-- A plug or switch has a relay but no brightness: still not a light.
+local plug = IotBulb:new(transport)
+transport:reply(sysinfoReply({ model = "HS110(US)", mic_type = "IOT.SMARTPLUGSWITCH", relay_state = 1 }))
+outcome = settle(plug:poll())
+T.check("a plug is still rejected", Select(outcome.rejected, "error") ~= nil)
+
 T.finish()

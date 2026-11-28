@@ -77,9 +77,8 @@ A Control4 light backed by a TP-Link device, in direct mode or proxy mode.
 
 - **Direct mode**: connects to a TP-Link light on your network: a Tapo L900,
   L920 or L930 light strip, a Tapo bulb, a Kasa KL- or LB-series bulb or light
-  strip, or a Kasa wall dimmer (not every one). The driver works out how the
-  light connects. Brightness, color and color temperature are offered when the
-  light has them
+  strip, or a Kasa wall dimmer. The driver works out how the light connects.
+  Brightness, color and color temperature are offered when the light has them
 - **Proxy mode**: binds to a TP-Link Outlet output so a lamp plugged into a
   smart outlet appears as a real on/off light, with state kept in sync from the
   outlet
@@ -134,6 +133,14 @@ Template for a new release entry (copy below the heading, fill in, uncomment):
 ### Removed
 - Removed
 -->
+
+## Unreleased
+
+### Added
+
+- Added support for the Kasa wall dimmers the TP-Link Light driver could not
+  control before. Add them with the TP-Link Light driver instead of the TP-Link
+  Outlet driver.
 
 ## v20261128 - 2026-11-28
 

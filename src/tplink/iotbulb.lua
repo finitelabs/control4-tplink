@@ -1,12 +1,15 @@
---- IOT-schema adapter for legacy TP-Link Kasa bulbs and light strips
---- (KL/LB series).
+--- IOT-schema adapter for legacy TP-Link Kasa bulbs and light strips (KL/LB
+--- series), and Kasa wall dimmers.
 ---
 --- Kasa's original bulbs speak the legacy IOT JSON schema: capabilities and
 --- the current `light_state` come from `system.get_sysinfo`, and light changes
 --- go through `smartlife.iot.smartbulb.lightingservice.transition_light_state`.
 --- Light strips (KL400/KL420/KL430) take the same parameters through
 --- `smartlife.iot.lightStrip.set_light_state`; a `length` field in sysinfo
---- marks a strip. The schema is transport-agnostic
+--- marks a strip. Wall dimmers report no `light_state`: their sysinfo carries
+--- `relay_state` and `brightness`, on/off goes through
+--- `system.set_relay_state` and the level through
+--- `smartlife.iot.dimmer.set_brightness`. The schema is transport-agnostic
 --- (devices on original firmware answer over the legacy port 9999 transport,
 --- devices on post-2024 firmware answer over KLAP), so this adapter takes any
 --- transport exposing `request(payload)` and maps the schema to the entity/
@@ -35,6 +38,10 @@ local BULB_SET_METHOD = "transition_light_state"
 local STRIP_SERVICE = "smartlife.iot.lightStrip"
 local STRIP_SET_METHOD = "set_light_state"
 
+--- The IOT module and method that set a wall dimmer's level.
+local DIMMER_SERVICE = "smartlife.iot.dimmer"
+local DIMMER_SET_METHOD = "set_brightness"
+
 --- Firmware caps device-side transitions at 60 seconds.
 local MAX_TRANSITION_MS = 60000
 
@@ -58,6 +65,7 @@ local KELVIN_RANGES = {
 --- @field _kelvinMin number Lower bound of the color temperature range.
 --- @field _kelvinMax number Upper bound of the color temperature range.
 --- @field _isStrip boolean Whether the device is a light strip (set by poll).
+--- @field _isDimmer boolean Whether the device is a wall dimmer (set by poll).
 local IotBulb = {}
 IotBulb.__index = IotBulb
 
@@ -72,7 +80,14 @@ function IotBulb:new(transport)
   instance._kelvinMin = 2700
   instance._kelvinMax = 5000
   instance._isStrip = false
+  instance._isDimmer = false
   return instance
+end
+
+--- Whether the last poll found a wall dimmer.
+--- @return boolean
+function IotBulb:isDimmer()
+  return self._isDimmer
 end
 
 --- Looks up the kelvin range for a model string (e.g. "KL130(US)").
@@ -152,6 +167,25 @@ local function synthesizeState(lightState, effectState)
   return state
 end
 
+--- Whether sysinfo is a wall dimmer's: a relay with a brightness and no
+--- light_state. Plugs and switches report a relay without a brightness.
+--- @param sysinfo table
+--- @return boolean
+local function isDimmer(sysinfo)
+  return type(sysinfo.light_state) ~= "table" and sysinfo.relay_state ~= nil and sysinfo.brightness ~= nil
+end
+
+--- Maps a wall dimmer's sysinfo to the state shape applyUpdate expects. The
+--- dimmer keeps its level while off.
+--- @param sysinfo table
+--- @return table state
+local function synthesizeDimmerState(sysinfo)
+  return {
+    state = tointeger(sysinfo.relay_state) == 1,
+    brightness = (tofinite(sysinfo.brightness) or 100) / 100,
+  }
+end
+
 --- An IOT light's answer to a poll.
 --- @class TplinkIotPoll
 --- @field entity TplinkLightEntity
@@ -160,7 +194,7 @@ end
 
 --- Polls the bulb and maps the result for applyUpdate.
 --- Rejects when the device is unreachable or is not an IOT-schema light
---- (no light_state in sysinfo), so probes can fall through.
+--- (no light_state in sysinfo and not a wall dimmer), so probes can fall through.
 --- @return Deferred<TplinkIotPoll, TplinkLinkError>
 function IotBulb:poll()
   log:trace("IotBulb:poll()")
@@ -168,6 +202,14 @@ function IotBulb:poll()
     local sysinfo = Select(response, "system", "get_sysinfo")
     if type(sysinfo) ~= "table" or tointeger(sysinfo.err_code) ~= 0 then
       return deferred.new():reject({ error = "IotBulb: device rejected get_sysinfo" })
+    end
+    if isDimmer(sysinfo) then
+      self._isDimmer = true
+      return {
+        entity = { supported_color_modes = { ColorMode.COLOR_MODE_BRIGHTNESS } },
+        state = synthesizeDimmerState(sysinfo),
+        mac = sysinfo.mac or sysinfo.mic_mac,
+      }
     end
     if type(sysinfo.light_state) ~= "table" then
       return deferred.new():reject({ error = "IotBulb: device is not an IOT-schema light" })
@@ -195,6 +237,9 @@ end
 --- @return Deferred<table, TplinkLinkError>
 function IotBulb:execute(opts)
   log:trace("IotBulb:execute(%s)", opts)
+  if self._isDimmer then
+    return self:executeDimmer(opts)
+  end
 
   local params = {}
   if opts.has_state then
@@ -235,6 +280,48 @@ function IotBulb:execute(opts)
       return deferred.new():reject({ error = "IotBulb: device rejected " .. method })
     end
     return result
+  end)
+end
+
+--- Checks every module's answer in a reply to a multi-module request.
+--- @param response table?
+--- @param payload table The request sent.
+--- @return string? method The first method the device rejected.
+local function rejectedMethod(response, payload)
+  for service, methods in pairs(payload) do
+    for method in pairs(methods) do
+      if tointeger(Select(response, service, method, "err_code")) ~= 0 then
+        return method
+      end
+    end
+  end
+  return nil
+end
+
+--- Translates an internal light command to a wall dimmer's relay and level
+--- requests, sent together. A level turns the dimmer on. It takes no fade
+--- time, so the driver walks a ramp's levels.
+--- @param opts TplinkLightOpts
+--- @return Deferred<table, TplinkLinkError>
+function IotBulb:executeDimmer(opts)
+  local payload = {}
+  local brightness = tonumber(opts.brightness) or 0
+  if opts.has_brightness and opts.state ~= false and brightness > 0 then
+    local level = math.max(1, math.min(100, math.floor(brightness * 100 + 0.5)))
+    payload[DIMMER_SERVICE] = { [DIMMER_SET_METHOD] = { brightness = level } }
+    payload.system = { set_relay_state = { state = 1 } }
+  elseif opts.has_state then
+    payload.system = { set_relay_state = { state = opts.state and 1 or 0 } }
+  end
+  if IsEmpty(payload) then
+    return deferred.new():resolve({})
+  end
+  return self._transport:request(payload):next(function(response)
+    local method = rejectedMethod(response, payload)
+    if method then
+      return deferred.new():reject({ error = "IotBulb: device rejected " .. method })
+    end
+    return response
   end)
 end
 
