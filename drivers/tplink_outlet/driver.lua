@@ -68,7 +68,7 @@ local tpap = Tpap:new()
 --- @type Smart
 local smartTpap = Smart:new(tpap)
 
---- AES transport, for a device whose firmware takes neither KLAP nor the legacy port.
+--- AES transport, for a device that takes neither KLAP nor the legacy port.
 --- @type Aes
 local aes = Aes:new()
 

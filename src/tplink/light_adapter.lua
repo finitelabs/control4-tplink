@@ -121,7 +121,7 @@ local COLOR_MODE_ORDER = {
 --- @field klapV1 Klap KLAP v1 hashing: KL-series bulbs whose KLAP firmware uses the MD5-based hashes.
 --- @field legacy Legacy Port 9999: KL-series bulbs on original firmware.
 --- @field tpap Tpap TPAP: a light whose account has Third-Party Compatibility off.
---- @field aes Aes AES: devices whose firmware takes neither KLAP nor the legacy port.
+--- @field aes Aes AES: devices that take neither KLAP nor the legacy port.
 --- @field smart Klap|Tpap|Aes The session SMART-schema requests go through.
 
 --- A light's own fades, in milliseconds, once they are read: on from off,

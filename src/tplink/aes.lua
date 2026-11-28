@@ -1,5 +1,4 @@
---- AES transport for TP-Link devices on firmware that takes neither KLAP nor
---- the legacy port, such as the Kasa HS220 dimmer from hardware 3.
+--- AES transport for TP-Link devices that take neither KLAP nor the legacy port.
 ---
 --- Like KLAP it is schema-agnostic: callers send the JSON the device speaks
 --- (SMART or IOT) and get its decoded answer.
