@@ -7,8 +7,7 @@
 --- Protocol summary:
 ---   1. POST /app {"method":"handshake","params":{"key":<RSA-1024 public key, PEM>}}.
 ---      The device answers with an AES-128 key and IV, RSA-encrypted (PKCS#1
----      v1.5) to that key, and a session cookie. DriverWorks has no RSA, so the
----      key is lua-crypto's: made once per driver, a slice per timer tick.
+---      v1.5) to that key, and a session cookie.
 ---   2. Every request after is wrapped:
 ---      {"method":"securePassthrough","params":{"request":base64(AES-CBC(json))}},
 ---      and its answer's result.response is unwrapped the same way.
