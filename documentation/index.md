@@ -56,7 +56,6 @@ device connects, so a device keeps working when TP-Link updates its firmware.
   devices updated since late 2024; Kasa devices on original firmware need none
 - Devices on newer firmware work with **Third-Party Compatibility** on or off in
   the Tapo or Kasa app. With it off they need Control4 OS 3.4.1 or later
-- Kasa wall dimmers on TP-Link's newest firmware need Control4 OS 3.4.1 or later
 
 # <span style="color:#4ACBD6">Included Drivers</span>
 

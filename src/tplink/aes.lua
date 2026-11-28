@@ -7,7 +7,8 @@
 --- Protocol summary:
 ---   1. POST /app {"method":"handshake","params":{"key":<RSA-1024 public key, PEM>}}.
 ---      The device answers with an AES-128 key and IV, RSA-encrypted (PKCS#1
----      v1.5) to that key, and a session cookie.
+---      v1.5) to that key, and a session cookie. DriverWorks has no RSA, so the
+---      key is lua-crypto's: made once per driver, a slice per timer tick.
 ---   2. Every request after is wrapped:
 ---      {"method":"securePassthrough","params":{"request":base64(AES-CBC(json))}},
 ---      and its answer's result.response is unwrapped the same way.
@@ -17,6 +18,8 @@
 
 local deferred = require("deferred")
 local JSON = require("JSON")
+local crypto = require("crypto")
+local sliced = require("tplink.sliced")
 
 local log = require("lib.logging")
 local http = require("lib.http")
@@ -24,7 +27,11 @@ local http = require("lib.http")
 require("drivers-common-public.global.lib")
 require("lib.utils")
 
---- An RSA key pair for one handshake.
+-- lua-crypto's arithmetic runs on lua-openssl where DriverWorks has it (OS
+-- 3.4.1) and in pure Lua before.
+crypto.use_openssl(true)
+
+--- The handshake's RSA key pair.
 --- @class AesKeyPair
 --- @field publicPem string The public key, PEM, as the handshake sends it.
 --- @field decrypt fun(data: string): string?, string? PKCS#1 v1.5 decryption with the private key.
@@ -113,44 +120,39 @@ local function cookieValue(headers, name)
   return nil
 end
 
---- The public key as the device takes it: the base64 body on one line between
---- the PEM header and footer.
---- @param pem string
---- @return string
-local function onePem(pem)
-  local body = string.match(pem, "%-%-%-%-%-BEGIN PUBLIC KEY%-%-%-%-%-(.-)%-%-%-%-%-END PUBLIC KEY%-%-%-%-%-")
-  body = string.gsub(body or "", "%s", "")
-  return "-----BEGIN PUBLIC KEY-----\n" .. body .. "\n-----END PUBLIC KEY-----\n"
-end
+--- The handshake's key pair, shared by every transport in this driver.
+--- @type AesKeyPair?
+local sharedPair
+--- @type Deferred?
+local making
 
---- A new RSA-1024 key pair from lua-openssl, which DriverWorks has from OS 3.4.1.
---- @return AesKeyPair? pair
---- @return string? reason
+--- The handshake's RSA-1024 key pair, made on first use.
+--- @return Deferred<AesKeyPair, { error: string }>
 function Aes.newKeyPair()
-  local ok, openssl = pcall(require, "openssl")
-  if not ok or type(openssl) ~= "table" or type(openssl.pkey) ~= "table" then
-    return nil, "the lua-openssl binding is not available"
+  if sharedPair then
+    return deferred.new():resolve(sharedPair)
   end
-  local created, key = pcall(openssl.pkey.new, "rsa", 1024)
-  if not created or key == nil then
-    return nil, "creating an RSA key failed: " .. tostring(key)
+  if making then
+    return making
   end
-  local exported, pem = pcall(function()
-    return key:get_public():export("pem")
+  local d = sliced("AES", function()
+    local key = crypto.rsa.generate(1024, { step = coroutine.yield })
+    local body = string.gsub(C4:Base64Encode(crypto.rsa.public_key_der(key)), "%s", "")
+    return {
+      publicPem = "-----BEGIN PUBLIC KEY-----\n" .. body .. "\n-----END PUBLIC KEY-----\n",
+      decrypt = function(data)
+        return crypto.rsa.decrypt_pkcs1(key, data)
+      end,
+    }
   end)
-  if not exported or type(pem) ~= "string" then
-    return nil, "exporting the RSA public key failed: " .. tostring(pem)
-  end
-  return {
-    publicPem = onePem(pem),
-    decrypt = function(data)
-      local decrypted, plain = pcall(key.decrypt, key, data, "pkcs1")
-      if not decrypted or type(plain) ~= "string" then
-        return nil, tostring(plain)
-      end
-      return plain
-    end,
-  }
+  making = d
+  d:next(function(pair)
+    sharedPair = pair
+    making = nil
+  end, function()
+    making = nil
+  end)
+  return d
 end
 
 --- Creates a new Aes transport.
@@ -295,45 +297,44 @@ function Aes:_loginParams(version)
   return { username = username, password = C4:Base64Encode(self._password or "") }
 end
 
---- One handshake: a fresh key pair, the device's AES key and IV, and its cookie.
+--- One handshake: the device's AES key and IV, and its cookie.
 --- @private
 --- @return Deferred<{ key: string, iv: string, cookie: string?, timeout: integer }, { error: string, code: integer?, errorCode: integer? }>
 function Aes:_handshake()
-  local pair, why = Aes.newKeyPair()
-  if pair == nil then
-    return deferred.new():reject({
-      error = "AES needs Control4 OS 3.4.1 or later (" .. tostring(why) .. ")",
-      unavailable = true,
-    })
-  end
-  return self:_post({ method = "handshake", params = { key = pair.publicPem } }):next(function(sent)
-    local code = tointeger(Select(sent.answer, "error_code")) or 0
-    if code ~= 0 then
-      return deferred
-        .new()
-        :reject({ error = "AES: the device refused the handshake (error " .. code .. ")", errorCode = code })
-    end
-    local encrypted = Select(sent.answer, "result", "key")
-    if type(encrypted) ~= "string" then
-      return deferred.new():reject({ error = "AES: the handshake answer has no key" })
-    end
-    local plain, err = pair.decrypt(C4:Base64Decode(encrypted))
-    if plain == nil or #plain < 32 then
-      return deferred.new():reject({ error = "AES: the handshake key could not be read: " .. tostring(err) })
-    end
-    local id = cookieValue(sent.headers, "TP_SESSIONID")
-    local cookie = id and ("TP_SESSIONID=" .. id)
-    if cookie == nil then
-      id = cookieValue(sent.headers, "SESSIONID")
-      cookie = id and ("SESSIONID=" .. id)
-    end
-    return {
-      key = string.sub(plain, 1, 16),
-      iv = string.sub(plain, 17, 32),
-      cookie = cookie,
-      timeout = tointeger(cookieValue(sent.headers, "TIMEOUT")) or DEFAULT_TIMEOUT_S,
-    }
-  end)
+  local pair
+  return Aes.newKeyPair()
+    :next(function(made)
+      pair = made
+      return self:_post({ method = "handshake", params = { key = pair.publicPem } })
+    end)
+    :next(function(sent)
+      local code = tointeger(Select(sent.answer, "error_code")) or 0
+      if code ~= 0 then
+        return deferred
+          .new()
+          :reject({ error = "AES: the device refused the handshake (error " .. code .. ")", errorCode = code })
+      end
+      local encrypted = Select(sent.answer, "result", "key")
+      if type(encrypted) ~= "string" then
+        return deferred.new():reject({ error = "AES: the handshake answer has no key" })
+      end
+      local plain, err = pair.decrypt(C4:Base64Decode(encrypted))
+      if plain == nil or #plain < 32 then
+        return deferred.new():reject({ error = "AES: the handshake key could not be read: " .. tostring(err) })
+      end
+      local id = cookieValue(sent.headers, "TP_SESSIONID")
+      local cookie = id and ("TP_SESSIONID=" .. id)
+      if cookie == nil then
+        id = cookieValue(sent.headers, "SESSIONID")
+        cookie = id and ("SESSIONID=" .. id)
+      end
+      return {
+        key = string.sub(plain, 1, 16),
+        iv = string.sub(plain, 17, 32),
+        cookie = cookie,
+        timeout = tointeger(cookieValue(sent.headers, "TIMEOUT")) or DEFAULT_TIMEOUT_S,
+      }
+    end)
 end
 
 --- Whether a login error means the account was refused.
@@ -346,8 +347,7 @@ end
 --- Handshakes and logs in. Concurrent callers share the attempt. A refused
 --- login at version 2 is tried once at version 1 on a new handshake; refused
 --- at both, the account is not tried again until the credentials change.
---- Rejects with `unavailable` set when this controller cannot make the RSA key.
---- @return Deferred<Aes, { error: string, code: integer?, errorCode: integer?, refused: boolean?, unavailable: boolean? }>
+--- @return Deferred<Aes, { error: string, code: integer?, errorCode: integer?, refused: boolean? }>
 function Aes:connect()
   log:trace("Aes:connect()")
   if self._connecting then

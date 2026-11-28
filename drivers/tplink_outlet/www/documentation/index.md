@@ -601,10 +601,6 @@ of the TP-Link account the device is set up with in the Kasa or Tapo app. The
 driver does not try again until `TP-Link Username` or `TP-Link Password`
 changes.
 
-**`Disconnected: ... AES needs Control4 OS 3.4.1 or later ...`**: The device is
-on the AES protocol, and this controller's OS is too old for the login it needs.
-Update the controller.
-
 **`Disconnected: device rejected get_sysinfo over KLAP`**: The device accepted
 the connection but answered none of the driver's requests. File a support
 request with the device model and firmware version.

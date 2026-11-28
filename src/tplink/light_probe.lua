@@ -317,12 +317,6 @@ function TplinkLightProbe:tryAes()
       return
     end
     local reason = Select(err, "error") or "AES connection failed"
-    if Select(err, "unavailable") and self.mode ~= "AES" then
-      -- A controller before OS 3.4.1 cannot ask: the light is not AES's to answer for.
-      log:debug("AES skipped: %s", reason)
-      self:tryLegacy()
-      return
-    end
     self:aesFailed(reason, Select(err, "refused") == true, Select(err, "errorCode"))
   end)
 end

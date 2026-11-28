@@ -961,10 +961,9 @@ end
 --- Probe AES: a handshake and login, then the SMART schema and the IOT schema
 --- over the session.
 --- @param generation integer The connect attempt the probe is for.
---- @param onFail fun(reason: string, final: boolean?, errorCode: integer?, unavailable: boolean?)
+--- @param onFail fun(reason: string, final: boolean?, errorCode: integer?)
 ---   final is set when the device took AES and its reason is the one to show;
----   errorCode is the device's answer to a refused handshake; unavailable is set
----   when this controller cannot ask (before OS 3.4.1).
+---   errorCode is the device's answer to a refused handshake.
 local function tryAes(generation, onFail)
   aes:connect():next(
     live(generation, function()
@@ -976,12 +975,7 @@ local function tryAes(generation, onFail)
       end)
     end),
     live(generation, function(err)
-      onFail(
-        Select(err, "error") or "AES connection failed",
-        Select(err, "refused") == true,
-        Select(err, "errorCode"),
-        Select(err, "unavailable") == true
-      )
+      onFail(Select(err, "error") or "AES connection failed", Select(err, "refused") == true, Select(err, "errorCode"))
     end)
   )
 end
@@ -1105,14 +1099,9 @@ local function reconnect(retry)
       local function fallBack()
         log:info("KLAP probe failed (%s); trying AES", klapReason)
         connecting("AES")
-        tryAes(generation, function(reason, final, errorCode, unavailable)
+        tryAes(generation, function(reason, final, errorCode)
           if final then
             detectionFailed(reason)
-            return
-          end
-          if unavailable then
-            log:debug("AES skipped: %s", reason)
-            toLegacy()
             return
           end
           aesReason = reason

@@ -5,10 +5,12 @@
 ---
 --- The tests run against an in-process stand-in device written from the
 --- python-kasa reference (kasa/transports/aestransport.py), not from
---- tplink/aes.lua. The desktop has no lua-openssl, so the handshake's RSA key
---- is a stand-in too: its "encryption" reverses the bytes.
+--- tplink/aes.lua. Most use a stand-in RSA key whose "encryption" reverses the
+--- bytes; one section runs lua-crypto's real key end to end.
 
 local T = require("testlib")
+local deferred = require("deferred")
+local crypto = require("crypto")
 
 require("lib.utils")
 require("drivers-common-public.global.lib")
@@ -41,22 +43,24 @@ local STAND_IN_PEM = "-----BEGIN PUBLIC KEY-----\nU1RBTkRJTg==\n-----END PUBLIC 
 
 local realKeyPair = Aes.newKeyPair
 local keyPairs = 0
-Aes.newKeyPair = function()
+local function standInKeyPair()
   keyPairs = keyPairs + 1
-  return {
+  return deferred.new():resolve({
     publicPem = STAND_IN_PEM,
     decrypt = function(data)
       return data:reverse()
     end,
-  }
+  })
 end
+Aes.newKeyPair = standInKeyPair
 
 local now = 1000000
 function C4:GetTime()
   return now
 end
 
---- Collects a deferred's outcome (the stand-in answers synchronously).
+--- Collects a deferred's outcome, firing timers until it settles (the real
+--- key is made a slice per timer tick; the stand-in answers synchronously).
 local function settle(d)
   local outcome = {}
   d:next(function(value)
@@ -64,12 +68,53 @@ local function settle(d)
   end, function(err)
     outcome.rejected = err
   end)
+  for _ = 1, 5000 do
+    if outcome.resolved ~= nil or outcome.rejected ~= nil then
+      break
+    end
+    ShimFireTimers()
+  end
   return outcome
+end
+
+--- One DER element of `s` at `pos`: its body and the position after it.
+local function derRead(s, pos)
+  local length, start = s:byte(pos + 1), pos + 2
+  if length >= 0x80 then
+    local count = length - 0x80
+    length = 0
+    for i = 1, count do
+      length = length * 256 + s:byte(pos + 1 + i)
+    end
+    start = start + count
+  end
+  return s:sub(start, start + length - 1), start + length
+end
+
+--- RSAES-PKCS1-v1_5 encryption to a "BEGIN PUBLIC KEY" PEM, as the device does it.
+local function rsaEncrypt(pem, message)
+  local bignum = crypto.bignum
+  local der = C4:Base64Decode(pem:match("KEY%-%-%-%-%-\n(.-)\n%-%-%-%-%-END"))
+  local spki = derRead(der, 1)
+  local _, after = derRead(spki, 1)
+  local bits = derRead(spki, after)
+  local public = derRead(bits, 2)
+  local n, nextPos = derRead(public, 1)
+  local e = derRead(public, nextPos)
+  local modulus = bignum.from_bytes(n)
+  local k = bignum.byte_length(modulus)
+  local padding = {}
+  for i = 1, k - 3 - #message do
+    padding[i] = string.char(1 + (i * 37) % 255)
+  end
+  local block = "\0\2" .. table.concat(padding) .. "\0" .. message
+  return bignum.to_bytes(bignum.mod_exp(bignum.from_bytes(block), bignum.from_bytes(e), modulus), k)
 end
 
 --- A stand-in AES device.
 --- @param opts table? lv (login version it takes, default 2), handshakeError,
----   timeoutCookie, info (get_device_info result).
+---   timeoutCookie, info (get_device_info result), encrypt (to the handshake's
+---   key, default the stand-in key's reversal).
 local function standIn(opts)
   opts = opts or {}
   local device = {
@@ -111,11 +156,12 @@ local function standIn(opts)
       local material = string.rep(string.char(counter), 16) .. string.rep(string.char(counter + 100), 16)
       self.sessions[id] = { key = material:sub(1, 16), iv = material:sub(17, 32) }
       local cookies = { "TP_SESSIONID=" .. id .. ";TIMEOUT=" .. tostring(opts.timeoutCookie or 1440) }
-      return reply(
-        200,
-        { error_code = 0, result = { key = C4:Base64Encode(material:reverse()) } },
-        { ["Set-Cookie"] = cookies }
-      )
+      return reply(200, {
+        error_code = 0,
+        result = {
+          key = C4:Base64Encode(opts.encrypt and opts.encrypt(self.handshakeKey, material) or material:reverse()),
+        },
+      }, { ["Set-Cookie"] = cookies })
     end
     if request.method ~= "securePassthrough" then
       return reply(200, { error_code = -1 })
@@ -266,22 +312,22 @@ do
 end
 
 ---------------------------------------------------------------------------
-T.section("without lua-openssl the transport refuses before asking the device")
+T.section("lua-crypto's RSA key, made once and shared")
 ---------------------------------------------------------------------------
 
 do
-  local device = standIn()
-  Aes.newKeyPair = function()
-    return nil, "the lua-openssl binding is not available"
-  end
-  local outcome = settle(transport():connect())
-  T.eq(
-    "the reason",
-    Select(outcome, "rejected", "error"),
-    "AES needs Control4 OS 3.4.1 or later (the lua-openssl binding is not available)"
+  Aes.newKeyPair = realKeyPair
+  local device = standIn({ encrypt = rsaEncrypt })
+  local outcome = settle(transport():request({ method = "get_device_info", params = {} }))
+  T.eq("the device's answer", Select(outcome, "resolved", "result", "model"), "HS220")
+  T.truthy(
+    "a one-line PEM",
+    device.handshakeKey:match("^%-%-%-%-%-BEGIN PUBLIC KEY%-%-%-%-%-\n[%w+/=]+\n%-%-%-%-%-END PUBLIC KEY%-%-%-%-%-\n$")
   )
-  T.eq("and nothing sent", device.posts, 0)
-  T.falsy("this desktop has no lua-openssl either", (realKeyPair()))
+  local first = device.handshakeKey
+  settle(transport():connect())
+  T.eq("a second transport hands over the same key", device.handshakeKey, first)
+  Aes.newKeyPair = standInKeyPair
 end
 
 ---------------------------------------------------------------------------
@@ -289,14 +335,6 @@ T.section("the SMART schema over AES: an HS220 dimmer")
 ---------------------------------------------------------------------------
 
 do
-  Aes.newKeyPair = function()
-    return {
-      publicPem = STAND_IN_PEM,
-      decrypt = function(data)
-        return data:reverse()
-      end,
-    }
-  end
   local device = standIn()
   local smart = Smart:new(transport())
   local outcome = settle(smart:request({ system = { get_sysinfo = {} } }))

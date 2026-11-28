@@ -12,6 +12,7 @@
 local deferred = require("deferred")
 local JSON = require("JSON")
 local crypto = require("crypto")
+local sliced = require("tplink.sliced")
 
 local log = require("lib.logging")
 local http = require("lib.http")
@@ -119,30 +120,6 @@ local function decodeJson(body)
     return decoded
   end
   return nil
-end
-
---- Runs fn in a coroutine, resuming it on a timer each time it yields, so no
---- slice holds the driver for longer than one scalar multiplication. fn
---- returns its result, or nil plus why it failed.
---- @param fn fun(): any?, string?
---- @return Deferred<any, { error: string }>
-local function sliced(fn)
-  local d = deferred.new()
-  local co = coroutine.create(fn)
-  local function resume()
-    local ok, result, reason = coroutine.resume(co)
-    if not ok then
-      d:reject({ error = "TPAP: " .. tostring(result) })
-    elseif coroutine.status(co) ~= "dead" then
-      delay(1):next(resume)
-    elseif result == nil then
-      d:reject({ error = "TPAP: " .. tostring(reason) })
-    else
-      d:resolve(result)
-    end
-  end
-  resume()
-  return d
 end
 
 --- The credential the device's password transform asks for, or nil plus why
@@ -443,7 +420,7 @@ function Tpap:connect()
       local context = C4:Hash("SHA256", "PAKE V1" .. userRandom .. devRandom, RAW)
       local x = p256.random_scalar()
       local step = { step = coroutine.yield }
-      return sliced(function()
+      return sliced("TPAP", function()
         local share = spake2plus.prover_share(w0, x, step)
         local keys, keysErr = spake2plus.prover_finish(w0, w1, x, share, devShare, context, "", "", step)
         if not keys then

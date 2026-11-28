@@ -1997,16 +1997,6 @@ do
   T.eq("then the legacy protocol, with no second AES", status(), "Connecting (Legacy)...")
 end
 
-T.section("a controller that cannot ask AES goes on to the legacy protocol with no AES reason")
-do
-  startDriver()
-  klap.handshakes[#klap.handshakes]:reject({ error = "Klap: request failed" })
-  aes.handshakes[#aes.handshakes]:reject({ error = "AES needs Control4 OS 3.4.1 or later", unavailable = true })
-  T.eq("the legacy protocol is tried", status(), "Connecting (Legacy)...")
-  fail()
-  T.truthy("its status leaves AES out", wrote("Disconnected: KLAP: Klap: request failed / Legacy: " .. TIMED_OUT))
-end
-
 T.section("Protocol AES asks AES alone")
 do
   startDriver({ Protocol = "AES" })

@@ -84,8 +84,7 @@ command and fades by itself.
   the TP-Link account they are set up with; Kasa KL/LB-series bulbs on original
   firmware need none. Lights on newer firmware work with **Third-Party
   Compatibility** on or off in the Tapo or Kasa app. With it off they need
-  Control4 OS 3.4.1 or later, as do Kasa wall dimmers on TP-Link's newest
-  firmware
+  Control4 OS 3.4.1 or later
 - Proxy mode: a configured TP-Link Outlet driver instance
 
 # <span style="color:#4ACBD6">Features</span>
@@ -480,10 +479,6 @@ changes, because every refused password counts toward the device locking itself.
 **`Disconnected: ... the device is locked for ... minutes after failed logins`**:
 Too many wrong passwords were tried, by this driver or another app. The driver
 waits out the time shown, then tries once more.
-
-**`Disconnected: ... AES needs Control4 OS 3.4.1 or later ...`**: The device is
-on TP-Link's newest firmware, and this controller's OS is too old for the login
-it needs. Update the controller.
 
 **`Disconnected: ... the device refused the TP-Link account ...`**: The device
 is on TP-Link's newest firmware and refused the credentials. Enter the email and

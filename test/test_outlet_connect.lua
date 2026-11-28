@@ -352,20 +352,6 @@ do
   )
 end
 
-T.section("a controller that cannot ask AES goes on to legacy with no AES reason")
-do
-  clear()
-  EC.Reconnect()
-  take("klap", "handshake").d:reject({ error = "Klap: request failed" })
-  take("aes", "handshake").d:reject({ error = "AES needs Control4 OS 3.4.1 or later", unavailable = true })
-  take("legacy", "sysinfo").d:reject({ error = "no response" })
-  T.eq(
-    "its status leaves AES out",
-    Properties["Driver Status"],
-    "Disconnected: KLAP: Klap: request failed / Legacy: no response"
-  )
-end
-
 T.section("a login TPAP cannot make, a refused password or a lock ends the attempt with TPAP's reason")
 do
   local cases = {
