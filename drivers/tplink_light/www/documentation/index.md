@@ -27,9 +27,9 @@ works in one of two modes:
 
 - **Direct mode**: the driver connects to a TP-Link light on your network: a
   Tapo L900, L920 or L930 light strip, a Tapo bulb, a Kasa KL- or LB-series bulb
-  or light strip, on original or newer firmware, or a Kasa wall dimmer on
-  TP-Link's newest firmware. The driver works out how the light connects.
-  Brightness, color and color temperature are offered when the light has them.
+  or light strip, on original or newer firmware, or a Kasa wall dimmer. The
+  driver works out how the light connects. Brightness, color and color
+  temperature are offered when the light has them.
 - **Proxy mode**: the driver's TP-Link Outlet connection is bound to an output
   of the TP-Link Outlet driver. The light is then an on/off switch light backed
   by that outlet, useful for lamps and fixtures plugged into a smart outlet.
@@ -177,10 +177,10 @@ for setting it up.
 1. `Driver Status` shows the connection: `Connected (SMART)` for a Tapo light,
    `Connected (KLAP)` for a Kasa light on newer firmware, `Connected (Legacy)`
    for a Kasa light on original firmware, `Connected (TPAP)` for a light with
-   Third-Party Compatibility off, `Connected (AES)` for a Kasa wall dimmer on
-   TP-Link's newest firmware, or `Connected (Outlet)` in proxy mode. If the
-   driver fails to connect, set `Log Mode` to `Print`, run the `Reconnect`
-   action, and check the Lua output window.
+   Third-Party Compatibility off, `Connected (AES)` for a light on the AES
+   protocol, or `Connected (Outlet)` in proxy mode. If the driver fails to
+   connect, set `Log Mode` to `Print`, run the `Reconnect` action, and check the
+   Lua output window.
 
 <!-- #else -->
 
@@ -202,10 +202,10 @@ for setting it up.
 1. `Driver Status` shows the connection: `Connected (SMART)` for a Tapo light,
    `Connected (KLAP)` for a Kasa light on newer firmware, `Connected (Legacy)`
    for a Kasa light on original firmware, `Connected (TPAP)` for a light with
-   Third-Party Compatibility off, `Connected (AES)` for a Kasa wall dimmer on
-   TP-Link's newest firmware, or `Connected (Outlet)` in proxy mode. If the
-   driver fails to connect, set `Log Mode` to `Print`, run the `Reconnect`
-   action, and check the Lua output window.
+   Third-Party Compatibility off, `Connected (AES)` for a light on the AES
+   protocol, or `Connected (Outlet)` in proxy mode. If the driver fails to
+   connect, set `Log Mode` to `Print`, run the `Reconnect` action, and check the
+   Lua output window.
 
 <!-- #endif -->
 
@@ -320,9 +320,9 @@ it.
 Selects the local protocol for direct mode. `KLAP` is the encrypted protocol of
 Tapo lights, and of Kasa KL/LB-series bulbs and light strips on firmware updated
 since late 2024. `TPAP` is the protocol the same lights use when Third-Party
-Compatibility is off in the Tapo or Kasa app. `AES` is the protocol of Kasa wall
-dimmers on TP-Link's newest firmware. `Legacy` is the protocol of Kasa
-KL/LB-series bulbs and light strips on original firmware.
+Compatibility is off in the Tapo or Kasa app. `AES` is another encrypted
+protocol some TP-Link devices use. `Legacy` is the protocol of Kasa KL/LB-series
+bulbs and light strips on original firmware.
 
 `Auto` (default) tries KLAP first when credentials are set, then TPAP when the
 light refuses KLAP, then AES, and falls back to the legacy protocol; without
@@ -481,10 +481,9 @@ Too many wrong passwords were tried, by this driver or another app. The driver
 waits out the time shown, then tries once more.
 
 **`Disconnected: ... the device refused the TP-Link account ...`**: The device
-is on TP-Link's newest firmware and refused the credentials. Enter the email and
-password of the TP-Link account the device is set up with in the Kasa app. The
-driver does not try again until `TP-Link Username` or `TP-Link Password`
-changes.
+refused the credentials. Enter the email and password of the TP-Link account the
+device is set up with in the Kasa app. The driver does not try again until
+`TP-Link Username` or `TP-Link Password` changes.
 
 **`Disconnected: ... TPAP needs Control4 OS 3.4.1 or later ...`**: The device
 has Third-Party Compatibility off, and this controller's OS is too old for the

@@ -335,11 +335,10 @@ Selects the local protocol. `Auto` (default) works it out: with the TP-Link
 credentials set it tries `KLAP` first, then `TPAP` when the device refuses
 `KLAP`, then `AES`, then the original protocol; without them it uses the
 original one. `KLAP` is the protocol of Tapo devices and of Kasa firmware since
-late 2024. `AES` is the protocol of Kasa wall switches and dimmers on TP-Link's
-newest firmware, and of some Kasa and Tapo plugs on their first firmware. `TPAP`
-is the protocol the same devices use when Third-Party Compatibility is off in
-the Tapo or Kasa app. `Legacy` is the protocol of Kasa devices on original
-firmware. Choose one only to skip the detection.
+late 2024. `AES` is another encrypted protocol some Kasa and Tapo devices use.
+`TPAP` is the protocol the same devices use when Third-Party Compatibility is
+off in the Tapo or Kasa app. `Legacy` is the protocol of Kasa devices on
+original firmware. Choose one only to skip the detection.
 
 `Driver Status` shows what was found: `Connected (SMART)` for Tapo plugs and
 newer Kasa plugs, `Connected (KLAP)` for older Kasa devices on newer firmware,
