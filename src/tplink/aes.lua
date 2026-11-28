@@ -61,8 +61,6 @@ local SESSION_TIMEOUT = 9999
 local UNKNOWN_CREDENTIALS = 1003
 local LOGIN_FAILED = 1111
 
-local RAW = { return_encoding = "NONE", data_encoding = "NONE" }
-
 --- Cipher options for raw-binary key/iv/data with PKCS7 padding.
 local CIPHER_OPTIONS = {
   return_encoding = "NONE",
@@ -153,17 +151,6 @@ function Aes.newKeyPair()
       return plain
     end,
   }
-end
-
---- Whether this controller can make the handshake's RSA key.
---- @return boolean available
---- @return string? reason
-function Aes.available()
-  local ok, openssl = pcall(require, "openssl")
-  if not ok or type(openssl) ~= "table" or type(openssl.pkey) ~= "table" then
-    return false, "the lua-openssl binding is not available"
-  end
-  return true
 end
 
 --- Creates a new Aes transport.
@@ -455,18 +442,22 @@ function Aes:request(payload)
   end
 
   local d = deferred.new()
+  local function renew()
+    self:reset()
+    self:connect():next(send):next(function(retried)
+      d:resolve(retried)
+    end, function(err)
+      d:reject(err)
+    end)
+  end
+
   local first = self._connected
   local start = first and send() or self:connect():next(send)
   start:next(function(answer)
     local code = tointeger(Select(answer, "error_code"))
     if first and (code == SESSION_TIMEOUT or refusedLogin(code)) then
       log:debug("AES: session ended by the device (error %d); starting a new one", code)
-      self:reset()
-      self:connect():next(send):next(function(retried)
-        d:resolve(retried)
-      end, function(err)
-        d:reject(err)
-      end)
+      renew()
       return
     end
     d:resolve(answer)
@@ -474,12 +465,7 @@ function Aes:request(payload)
     local code = Select(err, "errorCode")
     if first and (code == SESSION_TIMEOUT or refusedLogin(code) or Select(err, "code") == 403) then
       log:debug("AES: session refused (%s); starting a new one", Select(err, "error"))
-      self:reset()
-      self:connect():next(send):next(function(retried)
-        d:resolve(retried)
-      end, function(retryErr)
-        d:reject(retryErr)
-      end)
+      renew()
       return
     end
     d:reject(err)
