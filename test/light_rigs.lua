@@ -1,5 +1,6 @@
 --- The tplink_light conformance rigs: the driver as it ships, behind fakes of its transports alone. A
---- Kasa bulb on the legacy port fades over the time a command carries; a Tapo bulb over KLAP takes none,
+--- Kasa bulb on the legacy port fades over the time a command carries; a Kasa wall dimmer there switches
+--- its relay and sets its level, with no color and no fade; a Tapo bulb over KLAP takes none,
 --- and fades on its own only with its own fades on; a light bound to a TP-Link outlet is a relay. Each
 --- fake answers a request after ANSWER_MS, and a bulb reports the values it heads to while it fades. Each
 --- request to the Kasa bulb takes the controller 2 ms, as dev's KL135 measured.
@@ -17,6 +18,7 @@ local ANSWER_MS = 50
 local IP = "192.0.2.10"
 local MAC = "00-00-5E-00-53-01"
 local BULB_SERVICE = "smartlife.iot.smartbulb.lightingservice"
+local DIMMER_SERVICE = "smartlife.iot.dimmer"
 -- A Tapo light names no length for a change of level or color, and takes about a second.
 local CHANGE_MS = 1000
 
@@ -52,7 +54,7 @@ local CHANGE_MS = 1000
 
 --- How a rig's driver reaches its light.
 --- @class TplinkRigKind
---- @field schema "iot"|"smart"|"outlet"
+--- @field schema "iot"|"dimmer"|"smart"|"outlet"
 --- @field fades "Driver"|"Light"|nil The Fades property, on a SMART light.
 --- @field gradual TplinkRigGradualSet|nil The SMART light's own fades at the start.
 --- @field writeMs integer|nil The controller's time each request to the light takes, as C4:GetTime reads it.
@@ -177,6 +179,40 @@ local function iotAnswer(bulb, payload, now)
     answer[k] = v
   end
   return { [BULB_SERVICE] = { transition_light_state = answer } }
+end
+
+--- A Kasa wall dimmer's answer to a request over the legacy port: a relay and a level, which it keeps
+--- while off.
+--- @param bulb TplinkRigBulb
+--- @param payload table
+--- @return table
+local function dimmerAnswer(bulb, payload)
+  if Select(payload, "system", "get_sysinfo") then
+    return {
+      system = {
+        get_sysinfo = {
+          err_code = 0,
+          model = "HS220(US)",
+          mic_type = "IOT.SMARTPLUGSWITCH",
+          mac = MAC:gsub("-", ":"),
+          relay_state = bulb.on and 1 or 0,
+          brightness = bulb.brightness,
+        },
+      },
+    }
+  end
+  local answer = {}
+  local level = Select(payload, DIMMER_SERVICE, "set_brightness", "brightness")
+  if level ~= nil then
+    bulb.brightness = level
+    answer[DIMMER_SERVICE] = { set_brightness = { err_code = 0 } }
+  end
+  local relay = Select(payload, "system", "set_relay_state", "state")
+  if relay ~= nil then
+    bulb.on = relay == 1
+    answer.system = { set_relay_state = { err_code = 0 } }
+  end
+  return answer
 end
 
 --- How long a SMART light takes to a change, by its own fades.
@@ -367,7 +403,8 @@ local function bulbDevice(h, kind, state)
   if state then
     put(bulb, state)
   end
-  local answer = smart and smartAnswer or iotAnswer
+  local dimmer = kind.schema == "dimmer"
+  local answer = smart and smartAnswer or dimmer and dimmerAnswer or iotAnswer
   -- Time a controller spends writing: C4:GetTime moves on, while the clock's timers keep their places.
   local spent = 0
   if kind.writeMs then
@@ -393,6 +430,9 @@ local function bulbDevice(h, kind, state)
   local fake = {}
 
   function fake.state()
+    if dimmer then
+      return { on = bulb.on, level = bulb.brightness / 100 }
+    end
     local out = output(bulb, h.clock.now())
     local color
     if bulb.colorTemp > 0 then
@@ -539,6 +579,7 @@ return {
         },
       }),
       rig("light bound to an outlet", { schema = "outlet" }),
+      rig("Kasa wall dimmer on the legacy port", { schema = "dimmer" }),
     },
   },
 }

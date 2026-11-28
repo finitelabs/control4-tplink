@@ -27,10 +27,9 @@ works in one of two modes:
 
 - **Direct mode**: the driver connects to a TP-Link light on your network: a
   Tapo L900, L920 or L930 light strip, a Tapo bulb, a Kasa KL- or LB-series bulb
-  or light strip, on original or newer firmware, or a Kasa wall dimmer (not
-  every one; see [Troubleshooting](#troubleshooting)). The driver works out how
-  the light connects. Brightness, color and color temperature are offered when
-  the light has them.
+  or light strip, on original or newer firmware, or a Kasa wall dimmer. The
+  driver works out how the light connects. Brightness, color and color
+  temperature are offered when the light has them.
 - **Proxy mode**: the driver's TP-Link Outlet connection is bound to an output
   of the TP-Link Outlet driver. The light is then an on/off switch light backed
   by that outlet, useful for lamps and fixtures plugged into a smart outlet.
@@ -336,8 +335,9 @@ you need to skip detection.
 Sets the credentials of the TP-Link (Kasa or Tapo) account the light is set up
 with. The email is case sensitive. They are used only to connect to the light on
 your network in direct mode; the driver never contacts TP-Link's cloud. Required
-for Tapo lights, Kasa lights updated since late 2024 and Kasa wall dimmers; may
-be left blank for Kasa KL- or LB-series lights on original firmware.
+for Tapo lights and Kasa lights updated since late 2024, and for a Kasa wall
+dimmer unless it connects without them; may be left blank for Kasa KL- or
+LB-series lights on original firmware.
 
 #### Poll Rate (Seconds) \[ 2 - 300, default: **_5_** \]
 
@@ -512,8 +512,8 @@ with Third-Party Compatibility off. Work through these in order:
    [`Reconnect`](#reconnect) again.
 
 **`Disconnected: ... not an IOT-schema light ...`**: The device answered, but
-not as a light this driver can control. Some Kasa wall dimmers answer this way.
-Add them with the TP-Link Outlet driver instead to switch them on and off.
+not as a light this driver can control, usually because it is a plug or a
+switch. Add it with the TP-Link Outlet driver instead.
 
 **`Disconnected: a different device is at ...; looking for this one`**: another
 TP-Link device now answers at the light's address, usually after DHCP gave the

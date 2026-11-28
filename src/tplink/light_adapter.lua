@@ -258,10 +258,14 @@ local function pickColorMode(entity, kind)
   return nil
 end
 
---- How the light moves: a Kasa light fades over the time a command carries; a
---- SMART light takes none, so the Fades property says who makes its fades.
+--- How the light moves: a Kasa bulb fades over the time a command carries; a
+--- Kasa wall dimmer takes none, so the driver walks its fades; a SMART light
+--- takes none, so the Fades property says who makes its fades.
 --- @return LightFade|nil
 function TplinkLightAdapter:fade()
+  if self.schema == "iot" and self.bulb and self.bulb:isDimmer() then
+    return { kind = "walk", stepMs = 100, maxMs = WALK_MAX_MS }
+  end
   if self.schema == "iot" then
     return { kind = "device", curve = "linear", maxMs = 60000 }
   end
