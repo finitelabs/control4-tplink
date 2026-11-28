@@ -10,10 +10,10 @@ ______________________________________________________________________
 > Control4 or TP-Link.
 
 This suite gives Control4 local control of TP-Link Kasa and Tapo smart plugs,
-power strips and lights, with no TP-Link cloud. It works with Kasa devices on
-original firmware, with Kasa devices TP-Link has updated since late 2024, and
-with Tapo devices and newer Kasa models. The drivers work out how each device
-connects, so a device keeps working when TP-Link updates its firmware.
+power strips, wall dimmers and lights, with no TP-Link cloud. It works with Kasa
+devices on original firmware, with Kasa devices TP-Link has updated since late
+2024, and with Tapo devices and newer Kasa models. The drivers work out how each
+device connects, so a device keeps working when TP-Link updates its firmware.
 
 # <span style="color:#4ACBD6">Index</span>
 
@@ -76,10 +76,10 @@ A Control4 light backed by a TP-Link device, in direct mode or proxy mode.
 **Key features:**
 
 - **Direct mode**: connects to a TP-Link light on your network: a Tapo L900,
-  L920 or L930 light strip, a Tapo bulb, or a Kasa KL- or LB-series bulb or
-  light strip, on original or newer firmware. The driver works out how the light
-  connects. Brightness, color and color temperature are offered when the light
-  has them
+  L920 or L930 light strip, a Tapo bulb, a Kasa KL- or LB-series bulb or light
+  strip, or a Kasa wall dimmer (not every one). The driver works out how the
+  light connects. Brightness, color and color temperature are offered when the
+  light has them
 - **Proxy mode**: binds to a TP-Link Outlet output so a lamp plugged into a
   smart outlet appears as a real on/off light, with state kept in sync from the
   outlet
@@ -134,6 +134,15 @@ Template for a new release entry (copy below the heading, fill in, uncomment):
 ### Removed
 - Removed
 -->
+
+## Unreleased
+
+### Added
+
+- Added support for more Kasa wall dimmers in the TP-Link Light driver, and for
+  more Kasa and Tapo devices in the TP-Link Outlet driver. These devices need
+  the TP-Link account in the driver.
+- Added AES to the Protocol property of both drivers.
 
 ## v20261127 - 2026-11-27
 

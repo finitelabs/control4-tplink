@@ -142,7 +142,7 @@ function Transport:request(payload)
   return request.d
 end
 
--- The driver's three transports, as it made them when it was last loaded.
+-- The driver's KLAP and legacy transports, as it made them when it was last loaded.
 local klap, klapV1, legacy
 
 package.loaded["tplink.klap"] = {
@@ -178,6 +178,15 @@ package.loaded["tplink.tpap"] = {
   end,
   supports = function(info)
     return info.tls == 0 and info.pake[1] == 2
+  end,
+}
+
+-- The AES transport, as the driver made it when it was last loaded.
+local aes
+package.loaded["tplink.aes"] = {
+  new = function()
+    aes = setmetatable({ handshakes = {}, resets = 0 }, Transport)
+    return aes
   end,
 }
 
@@ -1909,11 +1918,18 @@ do
   end
 end
 
-T.section("a light that does not use TPAP is tried on the legacy protocol")
+--- Fail the AES handshake asked for last, as a light that does not take AES does.
+local function noAes()
+  aes.handshakes[#aes.handshakes]:reject({ error = "AES: request failed" })
+end
+
+T.section("a light that uses neither TPAP nor AES is tried on the legacy protocol")
 do
   startDriver()
   refuseKlap()
   discovers[#discovers]:resolve(nil)
+  T.eq("AES is tried", status(), "Connecting (AES)...")
+  noAes()
   T.eq("the legacy protocol is tried", status(), "Connecting (Legacy)...")
   T.truthy("over the legacy port", held[1] and held[1].transport == legacy)
 end
@@ -1923,6 +1939,7 @@ do
   startDriver()
   refuseKlap(403)
   discovers[#discovers]:resolve(nil)
+  noAes()
   fail()
   T.truthy(
     "after a 403, the KLAP refusal is shown",
@@ -1932,11 +1949,62 @@ do
   startDriver()
   refuseKlap(500)
   discovers[#discovers]:resolve(nil)
+  noAes()
   fail()
   T.truthy(
-    "after a 500, both reasons are shown",
-    wrote("Disconnected: KLAP: Klap: device refused the handshake (HTTP 500) / Legacy: " .. TIMED_OUT)
+    "after a 500, each reason is shown",
+    wrote(
+      "Disconnected: KLAP: Klap: device refused the handshake (HTTP 500) / AES: AES: request failed / Legacy: "
+        .. TIMED_OUT
+    )
   )
+end
+
+T.section("a light that does not answer KLAP is tried over AES, and connects over it")
+do
+  startDriver()
+  local before = #discovers
+  klap.handshakes[#klap.handshakes]:reject({ error = "Klap: request failed" })
+  T.eq("AES is tried", status(), "Connecting (AES)...")
+  aes.handshakes[#aes.handshakes]:resolve(aes)
+  T.truthy("the light is asked over it", held[1] and held[1].transport == aes and asks(held[1]) == "poll")
+  reply({ device_on = true, brightness = 51 })
+  T.eq("connected over it", status(), "Connected (AES)")
+  T.eq("no TPAP discover", #discovers, before)
+end
+
+T.section("a light that refuses the account over AES ends the attempt with its reason")
+do
+  startDriver()
+  local before = #discovers
+  klap.handshakes[#klap.handshakes]:reject({ error = "Klap: request failed" })
+  aes.handshakes[#aes.handshakes]:reject({ error = "AES: the device refused the TP-Link account", refused = true })
+  T.truthy("its reason is shown", wrote("Disconnected: AES: the device refused the TP-Link account"))
+  T.eq("and no legacy probe goes out", flying(), {})
+  T.eq("nor TPAP", #discovers, before)
+end
+
+T.section("a light that answers AES with 1003 is tried over TPAP")
+do
+  startDriver()
+  klap.handshakes[#klap.handshakes]:reject({ error = "Klap: request failed" })
+  aes.handshakes[#aes.handshakes]:reject({
+    error = "AES: the device refused the handshake (error 1003)",
+    errorCode = 1003,
+  })
+  T.eq("TPAP is tried", status(), "Connecting (TPAP)...")
+  discovers[#discovers]:resolve(nil)
+  T.eq("then the legacy protocol, with no second AES", status(), "Connecting (Legacy)...")
+end
+
+T.section("Protocol AES asks AES alone")
+do
+  startDriver({ Protocol = "AES" })
+  T.eq("AES is tried", status(), "Connecting (AES)...")
+  T.eq("and no KLAP", #klap.handshakes, 0)
+  aes.handshakes[#aes.handshakes]:reject({ error = "AES: request failed" })
+  T.truthy("its failure ends the attempt", wrote("Disconnected: AES: request failed"))
+  T.eq("with no legacy probe", flying(), {})
 end
 
 T.section("a light that answers neither schema over TPAP ends the attempt with no legacy probe")

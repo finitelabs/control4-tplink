@@ -26,8 +26,9 @@ The TP-Link Light driver adds a Control4 light backed by a TP-Link device. It
 works in one of two modes:
 
 - **Direct mode**: the driver connects to a TP-Link light on your network: a
-  Tapo L900, L920 or L930 light strip, a Tapo bulb, or a Kasa KL- or LB-series
-  bulb or light strip, on original or newer firmware. The driver works out how
+  Tapo L900, L920 or L930 light strip, a Tapo bulb, a Kasa KL- or LB-series bulb
+  or light strip, on original or newer firmware, or a Kasa wall dimmer (not
+  every one; see [Troubleshooting](#troubleshooting)). The driver works out how
   the light connects. Brightness, color and color temperature are offered when
   the light has them.
 - **Proxy mode**: the driver's TP-Link Outlet connection is bound to an output
@@ -106,6 +107,7 @@ All standard light features are available where the light supports them:
 | ------ | ----------- | ----------------------------- | ------ |
 | L930-5 | Light strip | Brightness, color, color temp | Direct |
 | KL130  | Bulb        | Brightness, color, color temp | Direct |
+| HS220  | Wall dimmer | Brightness                    | Direct |
 | HS110  | Smart plug  | On/off via outlet binding     | Proxy  |
 | KP115  | Smart plug  | On/off via outlet binding     | Proxy  |
 
@@ -177,9 +179,10 @@ for setting it up.
 1. `Driver Status` shows the connection: `Connected (SMART)` for a Tapo light,
    `Connected (KLAP)` for a Kasa light on newer firmware, `Connected (Legacy)`
    for a Kasa light on original firmware, `Connected (TPAP)` for a light with
-   Third-Party Compatibility off, or `Connected (Outlet)` in proxy mode. If the
-   driver fails to connect, set `Log Mode` to `Print`, run the `Reconnect`
-   action, and check the Lua output window.
+   Third-Party Compatibility off, `Connected (AES)` for a light on the AES
+   protocol, or `Connected (Outlet)` in proxy mode. If the driver fails to
+   connect, set `Log Mode` to `Print`, run the `Reconnect` action, and check the
+   Lua output window.
 
 <!-- #else -->
 
@@ -201,9 +204,10 @@ for setting it up.
 1. `Driver Status` shows the connection: `Connected (SMART)` for a Tapo light,
    `Connected (KLAP)` for a Kasa light on newer firmware, `Connected (Legacy)`
    for a Kasa light on original firmware, `Connected (TPAP)` for a light with
-   Third-Party Compatibility off, or `Connected (Outlet)` in proxy mode. If the
-   driver fails to connect, set `Log Mode` to `Print`, run the `Reconnect`
-   action, and check the Lua output window.
+   Third-Party Compatibility off, `Connected (AES)` for a light on the AES
+   protocol, or `Connected (Outlet)` in proxy mode. If the driver fails to
+   connect, set `Log Mode` to `Print`, run the `Reconnect` action, and check the
+   Lua output window.
 
 <!-- #endif -->
 
@@ -313,26 +317,27 @@ the driver at whichever light answers there.
 Displays the MAC address of the light, learned when the driver first connects to
 it.
 
-#### Protocol \[ **_Auto_** | KLAP | TPAP | Legacy \]
+#### Protocol \[ **_Auto_** | KLAP | AES | TPAP | Legacy \]
 
 Selects the local protocol for direct mode. `KLAP` is the encrypted protocol of
 Tapo lights, and of Kasa KL/LB-series bulbs and light strips on firmware updated
 since late 2024. `TPAP` is the protocol the same lights use when Third-Party
-Compatibility is off in the Tapo or Kasa app. `Legacy` is the protocol of Kasa
-KL/LB-series bulbs and light strips on original firmware.
+Compatibility is off in the Tapo or Kasa app. `AES` is another encrypted
+protocol some TP-Link devices use. `Legacy` is the protocol of Kasa KL/LB-series
+bulbs and light strips on original firmware.
 
 `Auto` (default) tries KLAP first when credentials are set, then TPAP when the
-light refuses KLAP, and falls back to the legacy protocol; without credentials
-it connects over the legacy protocol directly. Pin it to one only if you need to
-skip detection.
+light refuses KLAP, then AES, and falls back to the legacy protocol; without
+credentials it connects over the legacy protocol directly. Pin it to one only if
+you need to skip detection.
 
 #### TP-Link Username / TP-Link Password
 
 Sets the credentials of the TP-Link (Kasa or Tapo) account the light is set up
 with. The email is case sensitive. They are used only to connect to the light on
 your network in direct mode; the driver never contacts TP-Link's cloud. Required
-for Tapo lights and Kasa lights updated since late 2024; may be left blank for
-Kasa KL- or LB-series lights on original firmware.
+for Tapo lights, Kasa lights updated since late 2024 and Kasa wall dimmers; may
+be left blank for Kasa KL- or LB-series lights on original firmware.
 
 #### Poll Rate (Seconds) \[ 2 - 300, default: **_5_** \]
 
@@ -477,6 +482,11 @@ changes, because every refused password counts toward the device locking itself.
 Too many wrong passwords were tried, by this driver or another app. The driver
 waits out the time shown, then tries once more.
 
+**`Disconnected: ... the device refused the TP-Link account ...`**: The device
+refused the credentials. Enter the email and password of the TP-Link account the
+device is set up with in the Kasa app. The driver does not try again until
+`TP-Link Username` or `TP-Link Password` changes.
+
 **`Disconnected: ... TPAP needs Control4 OS 3.4.1 or later ...`**: The device
 has Third-Party Compatibility off, and this controller's OS is too old for the
 login that needs. Update the controller, or turn **Third-Party Compatibility**
@@ -500,6 +510,10 @@ with Third-Party Compatibility off. Work through these in order:
    poll, so the status clears on its own once the device accepts the connection.
 1. If it still fails, turn the light's power off for a few seconds, then run
    [`Reconnect`](#reconnect) again.
+
+**`Disconnected: ... not an IOT-schema light ...`**: The device answered, but
+not as a light this driver can control. Some Kasa wall dimmers answer this way.
+Add them with the TP-Link Outlet driver instead to switch them on and off.
 
 **`Disconnected: a different device is at ...; looking for this one`**: another
 TP-Link device now answers at the light's address, usually after DHCP gave the

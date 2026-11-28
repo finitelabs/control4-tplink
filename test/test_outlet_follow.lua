@@ -50,7 +50,7 @@ function Transport:connect()
     self.session = true
     return deferred.new():resolve()
   end
-  return deferred.new():reject({ error = "KLAP: no answer" })
+  return deferred.new():reject({ error = self.kind == "aes" and "AES: no answer" or "KLAP: no answer" })
 end
 
 function Transport:request(request)
@@ -89,6 +89,11 @@ end
 package.loaded["tplink.klap"] = {
   new = function()
     return setmetatable({ kind = "klap" }, Transport)
+  end,
+}
+package.loaded["tplink.aes"] = {
+  new = function()
+    return setmetatable({ kind = "aes" }, Transport)
   end,
 }
 package.loaded["tplink.legacy"] = {

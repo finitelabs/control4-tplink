@@ -1,8 +1,8 @@
 --- One attempt to reach a TP-Link light directly: which protocol it speaks and
 --- which schema it answers. With credentials it tries KLAP v2, then KLAP v1
---- hashing on an auth mismatch, then TPAP when KLAP is refused, then the legacy
---- port; without them the legacy port alone. Over a KLAP or TPAP session it asks
---- the SMART schema first, then the IOT bulb schema. A light found is adopted by
+--- hashing on an auth mismatch, then TPAP when KLAP is refused, then AES, then
+--- the legacy port; without them the legacy port alone. Over a KLAP, TPAP or AES
+--- session it asks the SMART schema first, then the IOT bulb schema. A light found is adopted by
 --- the adapter; once the adapter has started again, the attempt does nothing
 --- more.
 
@@ -15,11 +15,11 @@ require("drivers-common-public.global.lib")
 require("lib.utils")
 
 --- The Protocol property.
---- @alias TplinkLightMode "Auto"|"KLAP"|"TPAP"|"Legacy"
+--- @alias TplinkLightMode "Auto"|"KLAP"|"AES"|"TPAP"|"Legacy"
 
 --- The transport a schema was asked over, which says what follows when it
---- fails: KLAP's (v2 or v1), TPAP's, or the legacy port's.
---- @alias TplinkLightVia "klap"|"tpap"|"legacy"
+--- fails: KLAP's (v2 or v1), TPAP's, AES's, or the legacy port's.
+--- @alias TplinkLightVia "klap"|"tpap"|"aes"|"legacy"
 
 --- Why a transport failed.
 --- @class TplinkLinkError
@@ -36,6 +36,9 @@ require("lib.utils")
 --- @field hasCredentials boolean
 --- @field klapReason string? The KLAP failure that led on, for the status.
 --- @field klapCode integer? HTTP status of a refused KLAP handshake.
+--- @field aesReason string? The AES failure that led on, for the status.
+--- @field tpapTried boolean? TPAP was asked during this attempt.
+--- @field aesTried boolean? AES was asked during this attempt.
 local TplinkLightProbe = {}
 TplinkLightProbe.__index = TplinkLightProbe
 
@@ -64,6 +67,13 @@ function TplinkLightProbe:start()
     end
     self.adapter.detecting = true
     self:tryTpap()
+  elseif self.mode == "AES" then
+    if not self.hasCredentials then
+      self.adapter:noLight("Set the TP-Link Username and Password properties (required for AES)")
+      return false
+    end
+    self.adapter.detecting = true
+    self:tryAes()
   elseif self.mode == "KLAP" or (self.mode == "Auto" and self.hasCredentials) then
     if not self.hasCredentials then
       self.adapter:noLight("Set the TP-Link Username and Password properties (required for KLAP)")
@@ -146,6 +156,8 @@ function TplinkLightProbe:iotFailed(via, reason)
     self:legacyFailed(reason)
   elseif via == "tpap" then
     self:tpapFailed(reason, true)
+  elseif via == "aes" then
+    self:aesFailed(reason, true)
   else
     self:klapFailed(reason)
   end
@@ -178,7 +190,10 @@ end
 --- @param via TplinkLightVia
 --- @param reason string
 function TplinkLightProbe:smartFailed(via, reason)
-  if via == "tpap" then
+  if via == "aes" then
+    log:info("SMART probe failed (%s); trying IOT bulb schema over AES", reason)
+    self:tryIotBulb(self.adapter.link.aes, "AES", "aes")
+  elseif via == "tpap" then
     log:info("SMART probe failed (%s); trying IOT bulb schema over TPAP", reason)
     self:tryIotBulb(self.adapter.link.tpap, "TPAP", "tpap")
   else
@@ -204,12 +219,25 @@ function TplinkLightProbe:legacyFailed(legacyReason)
   if self.mode == "Auto" and not self.hasCredentials then
     legacyReason = legacyReason .. " (set TP-Link credentials if this device is on KLAP firmware)"
   end
-  self:failed(self.klapReason and ("KLAP: " .. self.klapReason .. " / Legacy: " .. legacyReason) or legacyReason)
+  local reasons = {}
+  if self.klapReason then
+    table.insert(reasons, "KLAP: " .. self.klapReason)
+  end
+  if self.aesReason then
+    table.insert(reasons, "AES: " .. self.aesReason)
+  end
+  if #reasons == 0 then
+    self:failed(legacyReason)
+    return
+  end
+  table.insert(reasons, "Legacy: " .. legacyReason)
+  self:failed(table.concat(reasons, " / "))
 end
 
 --- Probe TPAP: ask the light whether it uses it, log in, then the SMART schema
 --- and the IOT bulb schema over the session.
 function TplinkLightProbe:tryTpap()
+  self.tpapTried = true
   self:connecting("TPAP")
   Tpap.discover(self.ip):next(function(info)
     if self:live() then
@@ -251,8 +279,8 @@ function TplinkLightProbe:tpapAnswered(info)
 end
 
 --- TPAP failed. In TPAP mode, or when TPAP answered for the light and its
---- reason is the one to show, the attempt ends; after a refused KLAP handshake
---- the legacy port is tried.
+--- reason is the one to show, the attempt ends; otherwise AES and the legacy
+--- port are tried.
 --- @param reason string
 --- @param final boolean?
 function TplinkLightProbe:tpapFailed(reason, final)
@@ -260,7 +288,57 @@ function TplinkLightProbe:tpapFailed(reason, final)
     self:failed(reason)
     return
   end
-  log:info("TPAP probe failed (%s); trying legacy protocol", reason)
+  log:info("TPAP probe failed (%s)", reason)
+  self:onward()
+end
+
+--- KLAP or TPAP did not reach the light: AES next if it has not been asked,
+--- then the legacy port.
+function TplinkLightProbe:onward()
+  if not self.aesTried then
+    self:tryAes()
+  else
+    self:tryLegacy()
+  end
+end
+
+--- Probe AES: a handshake and login, then the SMART schema and the IOT bulb
+--- schema over the session.
+function TplinkLightProbe:tryAes()
+  self.aesTried = true
+  self:connecting("AES")
+  local aes = self.adapter.link.aes
+  aes:connect():next(function()
+    if self:live() then
+      self:trySmart(aes, "AES", "aes")
+    end
+  end, function(err)
+    if not self:live() then
+      return
+    end
+    local reason = Select(err, "error") or "AES connection failed"
+    self:aesFailed(reason, Select(err, "refused") == true, Select(err, "errorCode"))
+  end)
+end
+
+--- AES failed. In AES mode, or when the light took AES and refused the account
+--- or answered no schema, the attempt ends. A light that answers AES with error
+--- 1003 takes only TPAP; anything else goes on to the legacy port.
+--- @param reason string
+--- @param final boolean?
+--- @param errorCode integer?
+function TplinkLightProbe:aesFailed(reason, final, errorCode)
+  if self.mode == "AES" or final then
+    self:failed(reason)
+    return
+  end
+  self.aesReason = reason
+  if errorCode == 1003 and not self.tpapTried then
+    log:info("AES probe failed (%s); trying TPAP", reason)
+    self:tryTpap()
+    return
+  end
+  log:info("AES probe failed (%s); trying legacy protocol", reason)
   self:tryLegacy()
 end
 
@@ -316,8 +394,8 @@ function TplinkLightProbe:klapFailed(reason, code)
     log:info("KLAP refused (%s); trying TPAP", reason)
     self:tryTpap()
   else
-    log:info("KLAP probe failed (%s); trying legacy protocol", reason)
-    self:tryLegacy()
+    log:info("KLAP probe failed (%s)", reason)
+    self:onward()
   end
 end
 
