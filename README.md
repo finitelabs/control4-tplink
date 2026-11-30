@@ -142,6 +142,11 @@ Template for a new release entry (copy below the heading, fill in, uncomment):
   control before. Add them with the TP-Link Light driver instead of the TP-Link
   Outlet driver.
 
+### Fixed
+
+- Fixed a TP-Link Light with no TP-Link account logging a credentials error each
+  time it went offline.
+
 ## v20261128 - 2026-11-28
 
 ### Added

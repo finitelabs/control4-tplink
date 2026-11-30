@@ -702,6 +702,10 @@ end
 
 --- Poll the direct-mode light, and tell the host what it holds.
 function TplinkLightAdapter:poll()
+  -- A poll queued before the light read offline: the poll timer detects it again.
+  if self.schema == nil then
+    return
+  end
   if self.busy then
     for _, queued in ipairs(self.queue) do
       if queued == "poll" then
