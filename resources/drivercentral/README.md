@@ -6,7 +6,7 @@ Marketing images for the TP-Link Kasa and Tapo listing (DriverCentral product 97
 | --- | --- | --- |
 | `banners/spotlight-4096x848` | 4096x848 | DriverCentral homepage spotlight banner (emailed to DriverCentral, not uploaded) |
 | `banners/launch-post-2400x1200` | 2400x1200 | Launch posts (c4forums, Reddit, Discord) |
-| `banners/facts-strip-2400x136` | 2400x136 | The first image in the listing's description: four facts in a row, three-quarters of the width, on a transparent background. Put it in a plain paragraph in the description, not a heading, which adds its own spacing |
+| `banners/facts-strip-1200x68` | 1200x68 | The first image in the listing's description: four facts in a row, three-quarters of the width, on a transparent background. Put it in a plain paragraph in the description, not a heading, which adds its own spacing |
 | `product-card-300x300.png` | 300x300 | The listing's product card, written by `make icons` from `resources/Driver Icons.sketch` |
 | `photos/1-...` to `photos/5-...` | 2000x2000 | Listing photos, uploaded in number order |
 
@@ -20,7 +20,7 @@ The banners' art is `mesh`: plugs, power strips, bulbs, light strips, keypad but
 resources/drivercentral/render.sh
 ```
 
-This needs Google Chrome, python3 and a network connection (the pages load Inter from Google Fonts). It renders every page at 2x and overwrites the PNGs. Pass a directory to render somewhere else instead.
+This needs Google Chrome, python3 and a network connection (the pages load Inter from Google Fonts). It renders the banners and photos at 2x, and the facts strip at 1x, the size DriverCentral shows it, and overwrites the PNGs. Pass a directory to render somewhere else instead.
 
 Chrome sometimes hangs on a page. After 60 seconds on one page, `render.sh` stops Chrome and fails, naming the page; run it again. `RENDER_TIMEOUT` sets the limit in seconds.
 
