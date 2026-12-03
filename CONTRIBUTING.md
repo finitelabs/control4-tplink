@@ -109,7 +109,7 @@ then pull the change in with `copier update`.
 - `test/light_proxy_fake.lua`, `test/light_rig.lua`, `test/light_group_rig.lua`,
   `test/light_drivers.lua`, `test/light_conformance.lua`,
   `test/test_light_conformance.lua`, `test/light_contract_cases.lua` and
-  `test/light_setup/`, the Light V2 conformance kit, and `tools/light-caps.lua`
+  `test/light_setup/`, the Light V2 conformance kit
 - `.copier-answers.yml`, which Copier maintains; never edit it by hand
 
 ### What's Driver-Specific (Yours to Edit)
@@ -485,11 +485,10 @@ and notifications, presets, on modes, Dim-To-Warm, scenes, fades, and what the
 proxy is told. `src/lib/light/types.lua` is the contract: what a driver gives
 the library and what it gets back. A light driver gives it four things:
 
-- A profile, once: what the driver offers the proxy. The build writes
-  `driver.xml`'s light capabilities from it (`tools/light-caps.lua`), so
-  `driver.xml` carries none of them. Just above its `<capabilities>` element it
-  carries this line instead, and the build stops without it:
-  `<!-- The light's capabilities are the build's, written from the profile the driver gives Light.new. -->`
+- A profile, once: what `driver.xml` can't hold. That is the API, the proxy
+  binding, the Button Link bindings, whether the light is known, and, for a
+  light that is not known, its color and color temperature. `driver.xml`
+  declares every other light capability itself, as it ships.
 - An adapter with `send`, `refresh` and `show`: it puts each command on its
   transport, asks the device for its whole state, and mirrors what the proxy
   shows on a device page.
@@ -501,6 +500,12 @@ the library and what it gets back. A light driver gives it four things:
 `Light.new(adapter, profile)` runs once, at the driver chunk's top level.
 `light:start()` runs in `OnDriverLateInit`, and `light:reset()` from Reset
 Driver.
+
+The library reads `driver.xml`'s capabilities from its proxy the first time it
+needs them, and holds them to its checks: each capability the light needs must
+be there with its value, and a wrong one is logged. The conformance run below
+loads every light `driver.xml` through the same checks, so a bad edit fails
+`make test`.
 
 `test/test_light_conformance.lua` proves each light driver over the repo's own
 `test/light_rigs.lua`, written to the rig interface in `test/light_rig.lua`.
