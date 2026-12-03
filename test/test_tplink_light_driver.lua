@@ -17,12 +17,21 @@ local T = require("testlib")
 require("c4_shim")
 
 local deferred = require("deferred")
-local Caps = require("lib.light.caps")
-local Light = require("lib.light")
 
 -- From this file: make test runs at the repo root, run_test.sh in test/.
 local HERE = debug.getinfo(1, "S").source:match("^@(.*)/") or "."
 local DRIVER = HERE .. "/../drivers/tplink_light/driver.lua"
+
+--- driver.xml as it ships.
+local XML
+do
+  local f = assert(io.open(HERE .. "/../drivers/tplink_light/driver.xml", "rb"))
+  XML = f:read("*a")
+  f:close()
+end
+--- The light's capabilities, as driver.xml declares them and C4:GetCapabilityById answers them.
+local STATIC = require("c4_fixtures").capabilities(XML)
+ShimSetCapabilities(STATIC)
 
 local PROXY = 5001
 
@@ -392,13 +401,8 @@ end
 --- Put the modeled proxy on driver.xml's capabilities where it shows none, then take those it is `told`.
 local function showCapabilities(told)
   local caps, lags = {}, shows[6661] and shows.lags or {}
-  -- driver.xml's capabilities, as the build writes them from the light's profile.
-  local static = ""
-  for _, cap in ipairs(Caps.static(Light.made[#Light.made].profile)) do
-    static = static .. ("<%s>%s</%s>"):format(cap.key, cap.value, cap.key)
-  end
   for _, key in ipairs(CAPABILITY_KEYS) do
-    caps[key] = lags[key] or listed(key) or static:match("<" .. key .. ">([^<]*)</" .. key .. ">") or "False"
+    caps[key] = lags[key] or listed(key) or STATIC[key] or "False"
   end
   local function rewrite()
     local xml = {}
@@ -1599,18 +1603,6 @@ do
   T.eq("and an on over its 5 s", told("LIGHT_BRIGHTNESS_CHANGING", "RATE"), { 5000 })
 end
 
---- driver.xml as the build writes it: the source's capabilities block filled from the light's profile.
-local function builtXml()
-  local f = assert(io.open(HERE .. "/../drivers/tplink_light/driver.xml", "rb"))
-  local xml = f:read("*a")
-  f:close()
-  local caps = {}
-  for _, cap in ipairs(Caps.static(Light.made[#Light.made].profile)) do
-    caps[#caps + 1] = ("<%s>%s</%s>"):format(cap.key, tostring(cap.value), cap.key)
-  end
-  return (xml:gsub("<capabilities/>", "<capabilities>" .. table.concat(caps) .. "</capabilities>"))
-end
-
 T.section("the strip's own fades are read at each connect while Fades is Light, and not while it is Driver")
 do
   walked({}, { ["Fades"] = "Light" })
@@ -1700,7 +1692,7 @@ end
 T.section("dimming is declared in driver.xml, and turned off at run time for a light that only switches")
 do
   local DIMMING = { "dimmer", "set_level", "supports_target", "supports_brightness_stop", "ramp_level" }
-  local xml = builtXml()
+  local xml = XML
   local declared = {}
   for _, capability in ipairs(DIMMING) do
     declared[#declared + 1] = xml:match("<" .. capability .. ">(%a+)</" .. capability .. ">")
