@@ -1,4 +1,4 @@
-<!-- Copyright 2026 Finite Labs, LLC. All rights reserved. -->
+<!-- Copyright 2026 Finite Labs, LLC. Licensed under the GNU AGPL-3.0. -->
 
 <img alt="TP-Link" src="./images/header.png" width="500"/>
 
@@ -146,6 +146,10 @@ Template for a new release entry (copy below the heading, fill in, uncomment):
 
 - Fixed a TP-Link Light with no TP-Link account logging a credentials error each
   time it went offline.
+- Fixed the Prerelease Update Channel installing an older release when a newer
+  beta was out.
+- Fixed Update Drivers going back to an older release after Update Channel was
+  set to Production.
 
 ## v20261128 - 2026-11-28
 

@@ -31,6 +31,15 @@ Template for a new release entry (copy below the heading, fill in, uncomment):
 - Fixed a TP-Link Light with no TP-Link account logging a credentials error each
   time it went offline.
 
+<!-- #ifdef OSS -->
+
+- Fixed the Prerelease Update Channel installing an older release when a newer
+  beta was out.
+- Fixed Update Drivers going back to an older release after Update Channel was
+  set to Production.
+
+<!-- #endif -->
+
 ## v20261128 - 2026-11-28
 
 ### Added
