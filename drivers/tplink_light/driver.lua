@@ -29,7 +29,6 @@ local diagnostics = require("lib.diagnostics")
 --#endif
 local values = require("lib.values")
 local Light = require("lib.light")
-local Types = require("lib.light.types")
 local TplinkLightAdapter = require("tplink.light_adapter")
 
 ---------------------------------------------------------------------------
@@ -54,18 +53,11 @@ local host = {}
 local adapter = TplinkLightAdapter.new(host, OUTLET_BINDING)
 
 local light = Light.new(adapter, {
-  api = Types.API,
+  api = 2,
   proxy = PROXY_BINDING,
   links = { top = 300, toggle = 301, bottom = 302 },
-  dims = true,
   color = true,
   cct = true,
-  fades = true,
-  defaultOn = true,
-  scenes = true,
-  onModes = true,
-  flash = true,
-  loadGroups = true,
 })
 
 --#ifndef DRIVERCENTRAL
