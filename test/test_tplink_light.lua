@@ -138,6 +138,7 @@ end
 -- the proxy keeps 100 as Previous On. Under Dim-To-Warm an off from 25 % is sent with no color, the proxy is told the
 -- Dim color once and a poll tells it nothing more, and the next on carries its color to the bulb.
 do
+  T.section("the TP-Link Light on the Kasa rig, which behaves as dev's KL135 did")
   local F = require("c4_fixtures")
   local P = require("light_proxy_fake")
   local D = require("light_drivers")
