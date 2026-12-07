@@ -1,5 +1,5 @@
---- The light library's design rows that test_light_upgrade marks with T.differs, where an update from
---- v20261110 shows a behavior the switch changed.
+--- The light library's design rows that test_tplink_light.lua's update part marks with T.differs, where an
+--- update from v20261110 shows a behavior the switch changed.
 
 --- @class LightRowStrings
 --- @field ROWS table<string, string>
