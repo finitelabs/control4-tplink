@@ -299,7 +299,7 @@ end
 --- The probes run in the order v20261110 saw them, each from where the last left the light.
 do
   -- The light library, store and variables the parts above left, cleared: this part starts as a fresh
-  -- install over v20261110's rows, as its own process did.
+  -- install over v20261110's rows.
   T.unload("^lib%.persist$", "^lib%.light")
   ShimRestartDirector()
   C4:PersistDeleteValue("Values")

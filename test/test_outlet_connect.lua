@@ -451,7 +451,7 @@ end
 --- stand-ins too; a test hands the listener what the devices send back.
 do
   -- The driver, modules, timers, store and variables the part above left, cleared: this part starts as a
-  -- fresh install, as its own process did.
+  -- fresh install.
   OnDriverDestroyed()
   T.unload("^lib%.", "^tplink%.")
   ShimRestartDirector()
