@@ -218,6 +218,14 @@ end
 --- The plug is a stand-in on the legacy port that keeps its own relay state
 --- and answers at once when it is reachable.
 do
+  -- The driver, modules, timers and store the part above left, cleared.
+  OnDriverDestroyed()
+  T.unload("^lib%.", "^tplink%.")
+  ShimRestartDirector()
+  for _, key in ipairs({ "ButtonColorsSeeded", "ConnectionBindings", "Values", "discovery_mac" }) do
+    C4:PersistDeleteValue(key)
+  end
+
   local deferred = require("deferred")
   local bindings = require("lib.bindings")
   local values = require("lib.values")
