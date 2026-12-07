@@ -1,5 +1,5 @@
 --- v20261110's tplink_light as an installed light leaves it: its persisted store and the light proxy's variables,
---- the Tapo light it drove, and what the probes in test_light_upgrade.lua saw on it. Captured by running
+--- the Tapo light it drove, and what the update probes in test_tplink_light.lua saw on it. Captured by running
 --- v20261110's driver.lua on the "Tapo bulb, the driver fades it" rig of test/light_rigs.lua, setting each of
 --- the light's settings through its proxy, pushing scene 7, and leaving the light off holding a color.
 --- The store's rows are as Director holds them, and `held` is what the proxy holds of the capabilities it
