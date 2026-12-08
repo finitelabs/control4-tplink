@@ -30,6 +30,10 @@ Template for a new release entry (copy below the heading, fill in, uncomment):
 
 - Fixed a TP-Link Light with no TP-Link account logging a credentials error each
   time it went offline.
+- Fixed brightness changes on a TP-Link Light losing their fade when its default
+  color rate differed from its default brightness rate.
+- Fixed keypad buttons linked to a TP-Link Light keeping their old LED colors
+  after the colors were changed in Composer.
 
 <!-- #ifdef OSS -->
 
@@ -37,6 +41,8 @@ Template for a new release entry (copy below the heading, fill in, uncomment):
   beta was out.
 - Fixed Update Drivers going back to an older release after Update Channel was
   set to Production.
+- Fixed a failed driver update leaving the driver file empty or cut short. The
+  old driver file now stays in place.
 
 <!-- #endif -->
 
