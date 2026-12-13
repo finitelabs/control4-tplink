@@ -34,6 +34,9 @@ Template for a new release entry (copy below the heading, fill in, uncomment):
   color rate differed from its default brightness rate.
 - Fixed keypad buttons linked to a TP-Link Light keeping their old LED colors
   after the colors were changed in Composer.
+- Fixed a TP-Link Light showing a color temperature a few Kelvin off from the
+  bulb's after the bulb was changed outside Control4 or set to a nearby color
+  temperature.
 
 <!-- #ifdef OSS -->
 
