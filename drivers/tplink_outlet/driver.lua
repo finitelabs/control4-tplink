@@ -318,20 +318,24 @@ local BUTTON_LINK_COALESCE_MS = 500
 --- @type table<integer, boolean>
 local buttonCoalescing = {}
 
---- Each output's keypad links, by the key of their binding. The Off link's
---- button is lit while the output is off, the others' while it is on.
+--- Each output's keypad links, by the key of their binding, and the button whose colors each shows.
 local BUTTON_LINKS = {
-  { key = "on", name = "On" },
-  { key = "off", name = "Off", litWhenOff = true },
-  { key = "toggle", name = "Toggle" },
+  { key = "on", name = "On", button = "Top" },
+  { key = "off", name = "Off", button = "Bottom" },
+  { key = "toggle", name = "Toggle", button = "Toggle" },
 }
 
---- The properties holding every keypad link's LED colors, as "r,g,b".
-local LIT_COLOR, UNLIT_COLOR = "Button Lit Color", "Button Unlit Color"
+--- Set once the button color properties have taken the project's, so a later
+--- start or update keeps the colors set in Composer.
+local BUTTON_COLORS_SEEDED = "ButtonLinkColorsSeeded"
 
---- Set once the button colors have taken the project's, so a later start or
---- update keeps the colors set in Composer.
-local BUTTON_COLORS_SEEDED = "ButtonColorsSeeded"
+--- The property holding a button's LED color for one output state, as "r,g,b".
+--- @param button string "Top", "Bottom" or "Toggle".
+--- @param phase string "On" or "Off".
+--- @return string
+local function buttonColorProperty(button, phase)
+  return button .. " Button " .. phase .. " Color"
+end
 
 --- A color property's "r,g,b" as a keypad's hex color.
 --- @param value string?
@@ -355,21 +359,21 @@ local function rgbColor(hex)
   return string.format("%d,%d,%d", tonumber(r, 16), tonumber(g, 16), tonumber(b, 16))
 end
 
---- Set the button colors to the project's Top button LED colors. A project
---- that answers without a color leaves that property as it is.
+--- Set each button's color properties to the project's LED colors for that
+--- button. A project that answers without a color leaves that property as it is.
 local function takeProjectButtonColors()
-  local lit, unlit = rgbColor(C4:GetProjectProperty("TopLEDOn")), rgbColor(C4:GetProjectProperty("TopLEDOff"))
-  if lit ~= nil then
-    UpdateProperty(LIT_COLOR, lit)
-  end
-  if unlit ~= nil then
-    UpdateProperty(UNLIT_COLOR, unlit)
+  for _, link in ipairs(BUTTON_LINKS) do
+    for _, phase in ipairs({ "On", "Off" }) do
+      local color = rgbColor(C4:GetProjectProperty(link.button .. "LED" .. phase))
+      if color ~= nil then
+        UpdateProperty(buttonColorProperty(link.button, phase), color)
+      end
+    end
   end
 end
 
 --- Tell a keypad link the output's state. Every link is told the same, and
---- the Off link's colors are swapped so its button is lit while the output is
---- off. Sends nothing while the state is unknown.
+--- its colors give each button its look. Sends nothing while the state is unknown.
 --- @param idBinding integer
 --- @param n number Output number (1-based).
 local function reportButtonLed(idBinding, n)
@@ -379,15 +383,14 @@ local function reportButtonLed(idBinding, n)
   end
 end
 
---- Tell a keypad link its button's colors, from the button color properties.
+--- Tell a keypad link its button's colors, from that button's color properties.
 --- @param idBinding integer
 --- @param link table An entry of BUTTON_LINKS.
 local function reportButtonColors(idBinding, link)
-  local lit, unlit = hexColor(Properties[LIT_COLOR]), hexColor(Properties[UNLIT_COLOR])
-  if link.litWhenOff then
-    lit, unlit = unlit, lit
-  end
-  SendToProxy(idBinding, "BUTTON_COLORS", { ON_COLOR = lit, OFF_COLOR = unlit }, "NOTIFY")
+  SendToProxy(idBinding, "BUTTON_COLORS", {
+    ON_COLOR = hexColor(Properties[buttonColorProperty(link.button, "On")]),
+    OFF_COLOR = hexColor(Properties[buttonColorProperty(link.button, "Off")]),
+  }, "NOTIFY")
 end
 
 --- Tell each of an output's keypad links its LED state, and its colors first
@@ -1406,19 +1409,15 @@ function OPC.Energy_Poll_Rate_Seconds(propertyValue)
   end
 end
 
---- @param propertyValue string
-function OPC.Button_Lit_Color(propertyValue)
-  log:trace("OPC.Button_Lit_Color('%s')", propertyValue)
-  if gInitialized then
-    reportAllButtonColors()
-  end
-end
-
---- @param propertyValue string
-function OPC.Button_Unlit_Color(propertyValue)
-  log:trace("OPC.Button_Unlit_Color('%s')", propertyValue)
-  if gInitialized then
-    reportAllButtonColors()
+for _, link in ipairs(BUTTON_LINKS) do
+  for _, phase in ipairs({ "On", "Off" }) do
+    local name = buttonColorProperty(link.button, phase)
+    OPC[(name:gsub(" ", "_"))] = function(propertyValue)
+      log:trace("OPC.%s('%s')", name, propertyValue)
+      if gInitialized then
+        reportAllButtonColors()
+      end
+    end
   end
 end
 

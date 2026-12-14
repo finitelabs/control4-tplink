@@ -607,16 +607,40 @@
         <default>Button Links</default>
       </property>
       <property>
-        <name>Button Lit Color</name>
+        <name>Top Button On Color</name>
         <type>COLOR_SELECTOR</type>
         <default>0,0,255</default>
-        <description>Keypad LED for On and Toggle links while the output is on, Off links while off.</description>
+        <description>Keypad LED for On links while the output is on.</description>
       </property>
       <property>
-        <name>Button Unlit Color</name>
+        <name>Top Button Off Color</name>
         <type>COLOR_SELECTOR</type>
         <default>0,0,0</default>
-        <description>Keypad LED for On and Toggle links while the output is off, Off links while on.</description>
+        <description>Keypad LED for On links while the output is off.</description>
+      </property>
+      <property>
+        <name>Bottom Button On Color</name>
+        <type>COLOR_SELECTOR</type>
+        <default>0,0,0</default>
+        <description>Keypad LED for Off links while the output is on.</description>
+      </property>
+      <property>
+        <name>Bottom Button Off Color</name>
+        <type>COLOR_SELECTOR</type>
+        <default>0,0,255</default>
+        <description>Keypad LED for Off links while the output is off.</description>
+      </property>
+      <property>
+        <name>Toggle Button On Color</name>
+        <type>COLOR_SELECTOR</type>
+        <default>0,0,255</default>
+        <description>Keypad LED for Toggle links while the output is on.</description>
+      </property>
+      <property>
+        <name>Toggle Button Off Color</name>
+        <type>COLOR_SELECTOR</type>
+        <default>0,0,0</default>
+        <description>Keypad LED for Toggle links while the output is off.</description>
       </property>
     </properties>
     <actions>

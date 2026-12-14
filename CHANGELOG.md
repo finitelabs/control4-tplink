@@ -49,6 +49,14 @@ Template for a new release entry (copy below the heading, fill in, uncomment):
 
 <!-- #endif -->
 
+### Changed
+
+- Changed the TP-Link Outlet's keypad Button Links to give each button its own
+  colors, as on a Control4 switch. On links use the Top button's colors, Off
+  links the Bottom button's and Toggle links the Toggle button's. Six color
+  properties replace Button Lit Color and Button Unlit Color, and take the
+  project's button LED colors when the driver is updated.
+
 ## v20261128 - 2026-11-28
 
 ### Added

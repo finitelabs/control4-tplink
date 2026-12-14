@@ -175,11 +175,10 @@ do
       end
     end
   end
-  Properties["Button Unlit Color"] = "0,0,0"
-  Properties["Button Lit Color"] = "0,255,0"
-  OnPropertyChanged("Button Lit Color")
+  Properties["Top Button On Color"] = "0,255,0"
+  OnPropertyChanged("Top Button On Color")
   T.eq(
-    "each output's On link is told the lit color",
+    "each output's On link is told the Top button's on color",
     toldOn,
     { "00ff00", "00ff00", "00ff00", "00ff00", "00ff00", "00ff00" }
   )

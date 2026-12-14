@@ -1,8 +1,9 @@
 --- The TP-Link Outlet driver's keypad links and power events for each output.
 ---
 --- An output's On, Off and Toggle Button Links switch it from a keypad, and
---- their LEDs follow it in the driver's button colors, which the first start
---- takes from the project. Its In Use and Idle events fire when its power rises
+--- their LEDs follow it in the colors of the button each stands for: On the
+--- Top button's, Off the Bottom's and Toggle the Toggle's, which the first
+--- start takes from the project. Its In Use and Idle events fire when its power rises
 --- above one level and falls below another; a reading the device has when the
 --- driver starts or reconnects, or when a level changes, fires neither.
 ---
@@ -84,14 +85,14 @@ function C4:UpdateProperty(name, value)
   Properties[name] = value
 end
 
--- The project's button LED colors: dev's, with Top's changed so the first start's are not the driver's defaults.
+-- The project's button LED colors: each one different, and none the driver's defaults.
 local project = {
   TopLEDOn = "ff8800",
   TopLEDOff = "112233",
-  BottomLEDOn = "000000",
-  BottomLEDOff = "0000ff",
-  ToggleLEDOn = "0000ff",
-  ToggleLEDOff = "000000",
+  BottomLEDOn = "445566",
+  BottomLEDOff = "778899",
+  ToggleLEDOn = "aabbcc",
+  ToggleLEDOff = "ddeeff",
 }
 function C4:GetProjectProperty(name)
   return project[name]
@@ -119,9 +120,22 @@ Properties = {
   ["Output 1 In Use Above (W)"] = "0",
   ["Output 1 Idle Below (W)"] = "0",
   ["Output 1 Hold (s)"] = "0",
-  ["Button Lit Color"] = "0,0,255",
-  ["Button Unlit Color"] = "0,0,0",
+  ["Top Button On Color"] = "0,0,255",
+  ["Top Button Off Color"] = "0,0,0",
+  ["Bottom Button On Color"] = "0,0,0",
+  ["Bottom Button Off Color"] = "0,0,255",
+  ["Toggle Button On Color"] = "0,0,255",
+  ["Toggle Button Off Color"] = "0,0,0",
 }
+
+--- The six button color properties, as Composer shows them.
+local function colorProperties()
+  local shown = {}
+  for _, button in ipairs({ "Top", "Bottom", "Toggle" }) do
+    shown[button] = { Properties[button .. " Button On Color"], Properties[button .. " Button Off Color"] }
+  end
+  return shown
+end
 
 dofile(HERE .. "/../drivers/tplink_outlet/driver.lua")
 ShimLateInit()
@@ -154,13 +168,15 @@ local function drain()
   return told, set, toldColors
 end
 
---- Each link's colors, on and off, for a lit and an unlit color: the Off link's are swapped.
-local function linkColors(lit, unlit)
-  return { on = { lit, unlit }, off = { unlit, lit }, toggle = { lit, unlit } }
-end
+--- Each link's colors from the project's: On the Top button's, Off the Bottom's, Toggle the Toggle's.
+local PROJECT_COLORS = { on = { "ff8800", "112233" }, off = { "445566", "778899" }, toggle = { "aabbcc", "ddeeff" } }
 
---- Each link's colors from the project's Top button colors.
-local PROJECT_COLORS = linkColors("ff8800", "112233")
+--- The project's colors as the color properties show them.
+local PROJECT_PROPERTIES = {
+  Top = { "255,136,0", "17,34,51" },
+  Bottom = { "68,85,102", "119,136,153" },
+  Toggle = { "170,187,204", "221,238,255" },
+}
 
 --- Set a property as Composer does: the value, then the driver's handler.
 local function setProperty(name, value)
@@ -183,12 +199,8 @@ local function draw(watts)
   return power
 end
 
-T.section("the first start takes the project's Top button colors into the button color properties")
-T.eq(
-  "lit and unlit, as Composer shows them",
-  { Properties["Button Lit Color"], Properties["Button Unlit Color"] },
-  { "255,136,0", "17,34,51" }
-)
+T.section("the first start takes each button's project colors into its color properties")
+T.eq("on and off for Top, Bottom and Toggle", colorProperties(), PROJECT_PROPERTIES)
 
 T.section("each output gets On, Off and Toggle keypad links")
 do
@@ -234,14 +246,14 @@ do
   ReceivedFromProxy(link("off").bindingId, "REQUEST_BUTTON_COLORS", {})
   local told, set, toldColors = drain()
   T.eq(
-    "the Off link, with the output on: the colors swapped, on, and nothing switched",
+    "the Off link, with the output on: the Bottom button's colors, on, and nothing switched",
     { toldColors, told, set },
     { { off = PROJECT_COLORS.off }, { off = { true } }, {} }
   )
   ReceivedFromProxy(link("toggle").bindingId, "REQUEST_BUTTON_COLORS", {})
   told, set, toldColors = drain()
   T.eq(
-    "the Toggle link: the colors, on",
+    "the Toggle link: the Toggle button's colors, on",
     { toldColors, told },
     { { toggle = PROJECT_COLORS.toggle }, { toggle = { true } } }
   )
@@ -274,50 +286,89 @@ end
 T.section("a changed button color reaches every bound keypad at once, and an update keeps it")
 do
   drain()
-  setProperty("Button Lit Color", "0,255,0")
+  setProperty("Bottom Button On Color", "0,255,0")
   local told, set, toldColors = drain()
-  T.eq("each link is told its colors with the new lit color", toldColors, linkColors("00ff00", "112233"))
+  local changed = {
+    on = PROJECT_COLORS.on,
+    off = { "00ff00", PROJECT_COLORS.off[2] },
+    toggle = PROJECT_COLORS.toggle,
+  }
+  T.eq("each link is told its colors: only the Off link's on color is new", toldColors, changed)
   T.eq(
     "and the output's state, with nothing switched",
     { told, set },
     { { on = { true }, off = { true }, toggle = { true } }, {} }
   )
-  setProperty("Button Unlit Color", "64,0,64")
+  setProperty("Toggle Button Off Color", "64,0,64")
   told, set, toldColors = drain()
-  T.eq("the unlit color too", toldColors, linkColors("00ff00", "400040"))
+  changed.toggle = { PROJECT_COLORS.toggle[1], "400040" }
+  T.eq("a Toggle color reaches the Toggle link only", toldColors, changed)
 
   -- The project's colors change, then the driver is updated: the first start's are not taken again.
-  project.TopLEDOn, project.TopLEDOff = "abcdef", "010203"
+  project.TopLEDOn, project.BottomLEDOn, project.ToggleLEDOff = "abcdef", "010203", "a0a0a0"
   ShimUpdateDriver()
   dofile(HERE .. "/../drivers/tplink_outlet/driver.lua")
   drain()
   ShimLateInit()
   told, set, toldColors = drain()
-  T.eq(
-    "after an update the properties keep the colors set",
-    { Properties["Button Lit Color"], Properties["Button Unlit Color"] },
-    { "0,255,0", "64,0,64" }
-  )
-  T.eq("and each link is told them at the first poll", toldColors, linkColors("00ff00", "400040"))
+  local kept = {
+    Top = PROJECT_PROPERTIES.Top,
+    Bottom = { "0,255,0", PROJECT_PROPERTIES.Bottom[2] },
+    Toggle = { PROJECT_PROPERTIES.Toggle[1], "64,0,64" },
+  }
+  T.eq("after an update the properties keep the colors set", colorProperties(), kept)
+  T.eq("and each link is told them at the first poll", toldColors, changed)
 end
 
-T.section("Reset Button Colors takes the project's colors again and tells every keypad")
+T.section("Reset Button Colors takes the project's colors again for every button and tells every keypad")
 do
   drain()
   EC.ResetButtonColors()
   local told, set, toldColors = drain()
-  T.eq(
-    "the properties take the project's Top button colors",
-    { Properties["Button Lit Color"], Properties["Button Unlit Color"] },
-    { "171,205,239", "1,2,3" }
-  )
-  T.eq("each link is told them", toldColors, linkColors("abcdef", "010203"))
+  T.eq("each button's properties take the project's colors for it", colorProperties(), {
+    Top = { "171,205,239", PROJECT_PROPERTIES.Top[2] },
+    Bottom = { "1,2,3", PROJECT_PROPERTIES.Bottom[2] },
+    Toggle = { PROJECT_PROPERTIES.Toggle[1], "160,160,160" },
+  })
+  T.eq("each link is told its button's", toldColors, {
+    on = { "abcdef", PROJECT_COLORS.on[2] },
+    off = { "010203", PROJECT_COLORS.off[2] },
+    toggle = { PROJECT_COLORS.toggle[1], "a0a0a0" },
+  })
   T.eq(
     "and the output's state, with nothing switched",
     { told, set },
     { { on = { true }, off = { true }, toggle = { true } }, {} }
   )
-  project.TopLEDOn, project.TopLEDOff = "ff8800", "112233"
+  project.TopLEDOn, project.BottomLEDOn, project.ToggleLEDOff = "ff8800", "445566", "ddeeff"
+end
+
+T.section("an update from the release with one lit and unlit color takes each button's project colors once")
+do
+  -- That release seeded its colors under its own key, and its properties are gone from driver.xml.
+  local persist = require("lib.persist")
+  persist:delete("ButtonLinkColorsSeeded")
+  persist:set("ButtonColorsSeeded", true)
+  for _, button in ipairs({ "Top", "Bottom", "Toggle" }) do
+    setProperty(button .. " Button On Color", "0,0,255")
+    setProperty(button .. " Button Off Color", "0,0,0")
+  end
+  ShimUpdateDriver()
+  dofile(HERE .. "/../drivers/tplink_outlet/driver.lua")
+  drain()
+  ShimLateInit()
+  local _, _, toldColors = drain()
+  T.eq("the six properties take the project's", colorProperties(), PROJECT_PROPERTIES)
+  T.eq("and each link is told its button's at the first poll", toldColors, PROJECT_COLORS)
+  setProperty("Top Button On Color", "1,1,1")
+  ShimUpdateDriver()
+  dofile(HERE .. "/../drivers/tplink_outlet/driver.lua")
+  ShimLateInit()
+  drain()
+  T.eq("and the next update keeps a color set after that", Properties["Top Button On Color"], "1,1,1")
+  setProperty("Top Button On Color", PROJECT_PROPERTIES.Top[1])
+  persist:delete("ButtonColorsSeeded")
+  drain()
 end
 
 T.section("a press switches the output once, whichever of push and click a keypad sends")
