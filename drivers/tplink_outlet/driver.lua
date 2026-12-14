@@ -318,9 +318,7 @@ local BUTTON_LINK_COALESCE_MS = 500
 --- @type table<integer, boolean>
 local buttonCoalescing = {}
 
---- Each output's keypad links, by the key of their binding, and the button
---- whose colors each shows: On the Top button's, Off the Bottom's, Toggle the
---- Toggle's, as in Control4's own switches.
+--- Each output's keypad links, by the key of their binding, and the button whose colors each shows.
 local BUTTON_LINKS = {
   { key = "on", name = "On", button = "Top" },
   { key = "off", name = "Off", button = "Bottom" },
@@ -330,6 +328,14 @@ local BUTTON_LINKS = {
 --- Set once the button color properties have taken the project's, so a later
 --- start or update keeps the colors set in Composer.
 local BUTTON_COLORS_SEEDED = "ButtonLinkColorsSeeded"
+
+--- The property holding a button's LED color for one output state, as "r,g,b".
+--- @param button string "Top", "Bottom" or "Toggle".
+--- @param phase string "On" or "Off".
+--- @return string
+local function buttonColorProperty(button, phase)
+  return button .. " Button " .. phase .. " Color"
+end
 
 --- A color property's "r,g,b" as a keypad's hex color.
 --- @param value string?
@@ -360,7 +366,7 @@ local function takeProjectButtonColors()
     for _, phase in ipairs({ "On", "Off" }) do
       local color = rgbColor(C4:GetProjectProperty(link.button .. "LED" .. phase))
       if color ~= nil then
-        UpdateProperty(link.button .. " Button " .. phase .. " Color", color)
+        UpdateProperty(buttonColorProperty(link.button, phase), color)
       end
     end
   end
@@ -382,8 +388,8 @@ end
 --- @param link table An entry of BUTTON_LINKS.
 local function reportButtonColors(idBinding, link)
   SendToProxy(idBinding, "BUTTON_COLORS", {
-    ON_COLOR = hexColor(Properties[link.button .. " Button On Color"]),
-    OFF_COLOR = hexColor(Properties[link.button .. " Button Off Color"]),
+    ON_COLOR = hexColor(Properties[buttonColorProperty(link.button, "On")]),
+    OFF_COLOR = hexColor(Properties[buttonColorProperty(link.button, "Off")]),
   }, "NOTIFY")
 end
 
@@ -1403,9 +1409,9 @@ function OPC.Energy_Poll_Rate_Seconds(propertyValue)
   end
 end
 
-for _, button in ipairs({ "Top", "Bottom", "Toggle" }) do
+for _, link in ipairs(BUTTON_LINKS) do
   for _, phase in ipairs({ "On", "Off" }) do
-    local name = button .. " Button " .. phase .. " Color"
+    local name = buttonColorProperty(link.button, phase)
     OPC[(name:gsub(" ", "_"))] = function(propertyValue)
       log:trace("OPC.%s('%s')", name, propertyValue)
       if gInitialized then
