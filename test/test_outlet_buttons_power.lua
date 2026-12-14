@@ -367,6 +367,7 @@ do
   drain()
   T.eq("and the next update keeps a color set after that", Properties["Top Button On Color"], "1,1,1")
   setProperty("Top Button On Color", PROJECT_PROPERTIES.Top[1])
+  persist:delete("ButtonColorsSeeded")
   drain()
 end
 

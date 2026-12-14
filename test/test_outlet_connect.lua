@@ -455,7 +455,7 @@ do
   OnDriverDestroyed()
   T.unload("^lib%.", "^tplink%.")
   ShimRestartDirector()
-  for _, key in ipairs({ "ButtonColorsSeeded", "ConnectionBindings", "Values", "discovery_mac" }) do
+  for _, key in ipairs({ "ButtonLinkColorsSeeded", "ConnectionBindings", "Values", "discovery_mac" }) do
     C4:PersistDeleteValue(key)
   end
   local deferred = require("deferred")
