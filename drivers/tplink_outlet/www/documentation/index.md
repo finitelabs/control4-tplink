@@ -417,14 +417,16 @@ passed. At 0 (the default) the first reading past a level fires it.
 
 #### Button Links
 
-##### Button Lit Color / Button Unlit Color
+##### Top / Bottom / Toggle Button On Color and Off Color
 
-Sets the LED colors of keypad buttons bound to the outputs' button links. A
-button shows the lit color while it is lit, On and Toggle while the output is on
-and Off while it is off, and the unlit color the rest of the time. When the
-driver is added, they take the project's Top button LED colors. After that they
-are the driver's own: a driver update keeps them, and a change to the project's
-colors doesn't reach them. A change here reaches every bound keypad at once. Run
+Sets the LED colors of keypad buttons bound to the outputs' button links. Each
+link shows the colors of the button it stands for, as on a Control4 switch. On
+links show the Top button's, Off links the Bottom button's and Toggle links the
+Toggle button's. A button shows its On color while the output is on and its Off
+color while the output is off. When the driver is added, each takes the
+project's LED color for that button. After that they are the driver's own: a
+driver update keeps them, and a change to the project's colors doesn't reach
+them. A change here reaches every bound keypad at once. Run
 [`Reset Button Colors`](#reset-button-colors) to take the project's colors
 again.
 
@@ -450,7 +452,7 @@ again when Protocol is `Auto`.
 
 #### Reset Button Colors
 
-Sets Button Lit Color and Button Unlit Color to the project's Top button LED
+Sets all six button colors to the project's Top, Bottom and Toggle button LED
 colors again, and tells every bound keypad.
 
 <!-- #ifdef DRIVERCENTRAL -->
@@ -489,8 +491,8 @@ Light documentation for the full walkthrough.
 Each output also has keypad **button links** (`Output 1 On Button Link`,
 `Output 1 Off Button Link`, `Output 1 Toggle Button Link`, ...). Bind a keypad
 button to one to switch the output from that button. The button's LED follows
-the output: On and Toggle are lit while it is on, Off while it is off, in the
-colors set in [Button Links](#button-links).
+the output in the colors set in [Button Links](#button-links). On shows the Top
+button's, Off the Bottom button's and Toggle the Toggle button's.
 
 ## Programming
 
