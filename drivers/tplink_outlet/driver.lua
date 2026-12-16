@@ -1611,7 +1611,7 @@ function OnDriverLateInit()
   reconnect()
   restartPollTimers()
   --#ifdef DRIVERCENTRAL
-  drivercentral:startGate(licenseChanged)
+  drivercentral:startGate(diagnostics:wrap(licenseChanged, "LicenseGate"))
   --#endif
 end
 
