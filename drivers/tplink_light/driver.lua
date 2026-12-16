@@ -291,7 +291,7 @@ function OnDriverLateInit()
   connect()
   light:start()
   --#ifdef DRIVERCENTRAL
-  drivercentral:startGate(licenseChanged)
+  drivercentral:startGate(diagnostics:wrap(licenseChanged, "LicenseGate"))
   --#endif
 end
 
