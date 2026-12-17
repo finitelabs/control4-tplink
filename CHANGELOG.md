@@ -28,6 +28,8 @@ Template for a new release entry (copy below the heading, fill in, uncomment):
 
 ### Fixed
 
+- Fixed a TP-Link Light changing to its Dim-To-Warm color when it is dimmed,
+  after its color was set outside Control4 or the driver restarted.
 - Fixed a TP-Link Light with no TP-Link account logging a credentials error each
   time it went offline.
 - Fixed brightness changes on a TP-Link Light losing their fade when its default
