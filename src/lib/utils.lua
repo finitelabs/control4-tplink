@@ -521,10 +521,11 @@ function KeepOnlyInRoom(proxyId, roomId)
 end
 
 --- Keeps this driver's thermostat proxy, the first if it has several, only in the room the item is in now, as
---- KeepOnlyInRoom does, connects it to that room where the room has no thermostat, and refreshes Navigators, which
---- show a room change only then. It prints what it did, and what keeps the room from using the thermostat: another
---- one it has, or no room connection on this item. A driver with no proxy or no room changes nothing and prints that.
---- For the thermostat's action "Show Only in This Room", which the integrator runs.
+--- KeepOnlyInRoom does, connects it to that room where the room has no thermostat, and refreshes Navigators, which show
+--- a room change only then. It prints what it did, and what keeps the room from using the thermostat: another one it
+--- has, or no room connection on this driver, as on a floor thermostat, which it then doesn't try to connect. A driver
+--- with no proxy or no room changes nothing and prints that. For the thermostat's action "Show Only in This Room",
+--- which the integrator runs.
 function KeepOnlyInThisRoom()
   local proxyId, roomId = tointeger((C4:GetProxyDevices())), tointeger(C4:RoomGetId())
   local missing = (proxyId or 0) == 0 and "proxy" or (roomId or 0) == 0 and "room"
@@ -533,6 +534,15 @@ function KeepOnlyInThisRoom()
     return
   end
   KeepOnlyInRoom(proxyId, roomId)
+  if GetDeviceBindings(proxyId)[THERMOSTAT_ROOM_BINDING] == nil then
+    RefreshNavs()
+    log:print(
+      "%s now shows only in %s; it has no connection for a room, so no room uses it as its thermostat",
+      C4:GetDeviceDisplayName(proxyId),
+      C4:GetDeviceDisplayName(roomId)
+    )
+    return
+  end
   local others, unconnected = {}, false
   for _, binding in ipairs(ROOM_THERMOSTAT_BINDINGS) do
     if tointeger(C4:GetBoundProviderDevice(roomId, binding.id)) == 0 then
@@ -548,7 +558,7 @@ function KeepOnlyInThisRoom()
   RefreshNavs()
   local but = ""
   if unconnected then
-    but = "; it has no connection for a room, so the room can't use it"
+    but = "; the room couldn't be connected to it"
   elseif #others > 0 then
     but = string.format(
       "; another thermostat has this room's %s, so change it in Composer if this one should",
