@@ -544,6 +544,13 @@ end
   stays forgotten when it ends, as with `forgetAll` and `reset`.
 - `companions:forgetAll()`, for another device in the same item, forgets every
   device but not the companions, so one left bound to nothing is bound again.
+- `companions.roomNamed(name)` gives the room a device's name names, as "Master
+  Bathroom" for "Master Bathroom Floor", by whole words, for a need's `room`. It
+  answers nil when no room's name is in it, and the need goes in the driver's
+  own room.
+- `companions:markGone(gone, suffix)` renames the companion on each binding
+  whose device is gone, with `suffix` added, so the integrator can find it and
+  delete it, and takes the suffix off one whose device is back.
 - `companions:reset()`, for Reset Driver, which deletes the bindings, forgets
   both and ends a setup under way, which resolves with `stopped`. A setup can
   start straight after, and runs again for every device. A companion whose add

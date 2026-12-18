@@ -424,6 +424,49 @@ function Companions:setup(needs, options)
   return done
 end
 
+--- The room a device's name names: the room whose name is in it as whole words, the longest when several are, case
+--- and punctuation ignored, as "Master Bathroom" for "Master Bathroom Floor", the lowest id among rooms of one name.
+--- Nil when none is. For a need's `room`.
+--- @param name string
+--- @return integer|nil roomId
+function Companions.roomNamed(name)
+  local function words(text)
+    return (tostring(text or ""):lower():gsub("[^%w]+", " "):gsub("^ +", ""):gsub(" +$", ""))
+  end
+  local wanted = " " .. words(name) .. " "
+  local best, length
+  for id, room in pairs(C4:GetDevicesByC4iName("roomdevice.c4i") or {}) do
+    local named = words(room)
+    id = tointeger(id)
+    local longer = length == nil or #named > length or (#named == length and id < best)
+    if named ~= "" and wanted:find(" " .. named .. " ", 1, true) and longer then
+      best, length = id, #named
+    end
+  end
+  return best
+end
+
+--- Renames the companion on each binding whose device is gone, with `suffix` added, so the integrator can find it and
+--- delete it, and takes the suffix off one whose device is back. Nothing else is changed.
+--- @param gone table<integer, boolean> By binding, whether its device is gone.
+--- @param suffix string What is added to the name, as " - REMOVED FROM KOHLER".
+function Companions:markGone(gone, suffix)
+  for binding, isGone in pairs(gone) do
+    for id in pairs(C4:GetBoundConsumerDevices(C4:GetDeviceID(), binding) or {}) do
+      local proxy = proxyOf(tointeger(id)) or tointeger(id)
+      local name = proxy and C4:GetDeviceDisplayName(proxy)
+      local marked = name ~= nil and #name > #suffix and name:sub(-#suffix) == suffix
+      if name and isGone and not marked then
+        log:info("Companions: the device of %s is gone; renaming it", name)
+        RenameDevice(proxy, name .. suffix)
+      elseif name and not isGone and marked then
+        log:info("Companions: the device of %s is back; renaming it", name)
+        RenameDevice(proxy, name:sub(1, -#suffix - 1))
+      end
+    end
+  end
+end
+
 --- Starts the record of the needs set up, the first time it is called: call it at every start, before any other call,
 --- from OnDriverLateInit. Nothing is recorded until then. An item that has no record yet records `known` as set up: an
 --- item updated from a version that kept none, whose devices are set up already, by hand or by an older setup. A new
