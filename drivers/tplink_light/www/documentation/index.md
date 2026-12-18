@@ -440,7 +440,7 @@ changed, as it learns the light's capabilities again.
 
 With **Color On Mode** set to Dim-To-Warm, a light shown in another color, set
 from Control4 or elsewhere, keeps it when it is dimmed or brightened. It follows
-Dim-To-Warm again the next time it turns on.
+Dim-To-Warm again the next time Control4 turns it on.
 
 A color set while the light is off is the color it next turns on in, over its
 **Color On Mode**, whether it is turned on from a Navigator, programming or a
