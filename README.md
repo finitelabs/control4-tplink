@@ -134,6 +134,16 @@ Template for a new release entry (copy below the heading, fill in, uncomment):
 - Removed
 -->
 
+## Unreleased
+
+### Fixed
+
+- Fixed a TP-Link light jumping to the end of its fade when a button is held
+  during it. The light now dims on from where it is and stops where the button
+  is released.
+- Fixed a TP-Link light turning off again on a Toggle press that should turn it
+  on, when it is in a load group that keeps its loads in sync.
+
 ## v20261218 - 2026-12-18
 
 ### Added
