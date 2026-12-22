@@ -148,10 +148,10 @@ end
 --- LED states told to each keypad link, as { key = { states } }, and the
 --- colors each was told, as { key = { on, off } }, the last of them.
 local leds, colors = {}, {}
-function SendToProxy(idBinding, strCommand, tParams)
+function SendToProxy(idBinding, strCommand, tParams, strCallType)
   for _, key in ipairs({ "on", "off", "toggle" }) do
     if link(key) ~= nil and link(key).bindingId == idBinding then
-      if strCommand == "MATCH_LED_STATE" then
+      if strCommand == "MATCH_LED_STATE" and strCallType == "COMMAND" then -- a keypad ignores it as a NOTIFY
         leds[key] = leds[key] or {}
         table.insert(leds[key], tParams.STATE)
       elseif strCommand == "BUTTON_COLORS" then
