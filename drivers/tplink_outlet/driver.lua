@@ -379,7 +379,8 @@ end
 local function reportButtonLed(idBinding, n)
   local state = Select(outputs, n, "state")
   if state ~= nil then
-    SendToProxy(idBinding, "MATCH_LED_STATE", { STATE = state }, "NOTIFY", true)
+    -- A COMMAND: Control4's keypads ignore this message as a NOTIFY.
+    SendToProxy(idBinding, "MATCH_LED_STATE", { STATE = state }, "COMMAND", true)
   end
 end
 

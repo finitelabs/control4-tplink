@@ -143,6 +143,10 @@ Template for a new release entry (copy below the heading, fill in, uncomment):
   is released.
 - Fixed a TP-Link light turning off again on a Toggle press that should turn it
   on, when it is in a load group that keeps its loads in sync.
+- Fixed keypad buttons linked to a TP-Link light not lighting their LEDs as the
+  light turns on and off.
+- Fixed keypad buttons linked to a TP-Link Outlet's Button Links not lighting
+  their LEDs as the output turns on and off.
 
 ## v20261218 - 2026-12-18
 
