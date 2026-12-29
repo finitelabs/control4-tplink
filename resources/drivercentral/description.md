@@ -13,8 +13,8 @@ device connects and keep working when TP-Link updates its firmware.
 
 - Local control over your network, with no cloud service
 - Kasa and Tapo plugs and power strips, with a Control4 relay for each outlet
-- Kasa and Tapo bulbs and light strips as Control4 lights, with dimming, color
-  and color temperature where the light has them
+- Kasa and Tapo bulbs and light strips, and Kasa wall dimmers, as Control4
+  lights, with dimming, color and color temperature where the light has them
 - A lamp on a smart plug shown as a Control4 light
 - Real-time power readings for each outlet, with In Use and Idle events
 - Keypad button links with LEDs for each outlet
@@ -31,9 +31,10 @@ and Toggle keypad button links.
 
 ### TP-Link Light
 
-A Control4 light for a Kasa or Tapo bulb or light strip, with Advanced Lighting
-Scenes, and dimming, color and color temperature where the light has them. It
-can also stand in for a lamp on a TP-Link Outlet output, as an on and off light.
+A Control4 light for a Kasa or Tapo bulb or light strip, or a Kasa wall dimmer,
+with Advanced Lighting Scenes, load groups, and dimming, color and color
+temperature where the light has them. It can also stand in for a lamp on a
+TP-Link Outlet output, as an on and off light.
 
 ## System requirements
 
